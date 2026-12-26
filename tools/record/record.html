@@ -62,7 +62,7 @@ function mp4(samples, avcC, w, h, fps) {
   g.fillStyle = '#050a08'; g.fillRect(0, 0, 1920, 1080);
   const samples = []; let desc;
   const enc = new VideoEncoder({ output: (c, m) => { if (m?.decoderConfig?.description) desc = new Uint8Array(m.decoderConfig.description); const d = new Uint8Array(c.byteLength); c.copyTo(d); samples.push({ data: d, key: c.type === 'key' }); }, error: e => send('/fail', String(e)) });
-  enc.configure({ codec: 'avc1.640028', width: 1920, height: 1080, framerate: fps, bitrate: 12e6, avc: { format: 'avc' } });
+  enc.configure({ codec: 'avc1.640028', width: 1920, height: 1080, framerate: fps, bitrate: 8e6, avc: { format: 'avc' } });
   const stills = new Set((new URLSearchParams(location.search).get('stills') || '').split(',').filter(Boolean).map(Number));
   let p = 10, f = 0;
   while (p < buf.byteLength) {
