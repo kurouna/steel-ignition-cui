@@ -1,0 +1,16 @@
+[package]
+name = "steel-ignition"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "STEEL IGNITION - 文字画面で動く一人称ロボット操縦シミュレータ"
+
+[dependencies]
+si-sim = { path = "../crates/si-sim" }
+si-render = { path = "../crates/si-render" }
+si-game = { path = "../crates/si-game" }
+crossterm = "0.29"
+
+[dev-dependencies]
+unicode-width = { version = "0.2", features = ["cjk"] }

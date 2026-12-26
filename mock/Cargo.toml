@@ -1,0 +1,10 @@
+[package]
+name = "steel-ignition-mock"
+version = "0.1.0"
+edition = "2021"
+description = "STEEL IGNITION UIモック(ゲーム本体ではない)"
+
+[dependencies]
+si-render = { path = "../crates/si-render" }
+si-sim = { path = "../crates/si-sim" }
+crossterm = "0.29"

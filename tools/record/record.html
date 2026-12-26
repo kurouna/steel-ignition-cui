@@ -1,0 +1,87 @@
+<!doctype html><meta charset="utf-8"><title>recorder</title>
+<script>
+// 画面の記録(frames.bin)を文字ごとに描き、H.264 の MP4 にする。外部の道具は使わない。
+const FONT = "'Cascadia Mono','BIZ UDGothic','MS Gothic','Yu Gothic UI',monospace";
+const send = (path, body) => fetch(path, { method: 'POST', body });
+
+// ── 文字 ──
+const QUAD = { '▘': 1, '▝': 2, '▀': 3, '▖': 4, '▌': 5, '▞': 6, '▛': 7, '▗': 8, '▚': 9, '▐': 10, '▜': 11, '▄': 12, '▙': 13, '▟': 14, '█': 15 };
+const DOTS = [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [0, 3], [1, 3]];
+// 罫線の腕: 上1 右2 下4 左8
+const THIN = { '─': 10, '│': 5, '┌': 6, '┐': 12, '└': 3, '┘': 9, '├': 7, '┤': 13, '┬': 14, '┴': 11, '┼': 15 };
+const BOLD = { '━': 10, '┃': 5, '┏': 6, '┓': 12, '┗': 3, '┛': 9 };
+const DOUBLE = { '═': 10, '║': 5, '╔': 6, '╗': 12, '╚': 3, '╝': 9, '╠': 7, '╣': 13, '╦': 14, '╩': 11, '╬': 15 };
+function glyph(g, ch, x, y, w, h, span) {
+  const c = String.fromCodePoint(ch), r = (a, b, p, q) => g.fillRect(Math.round(x + a), Math.round(y + b), Math.max(1, Math.round(p)), Math.max(1, Math.round(q)));
+  if (QUAD[c]) { for (let k = 0; k < 4; k++) if (QUAD[c] >> k & 1) r(k % 2 * w / 2, (k >> 1) * h / 2, w / 2, h / 2); return; }
+  if (ch >= 0x2581 && ch <= 0x2587) { const k = (ch - 0x2580) / 8; r(0, h - h * k, w, h * k); return; }
+  if (ch >= 0x2589 && ch <= 0x258F) { r(0, 0, w * (0x2590 - ch) / 8, h); return; }
+  if (ch > 0x2800 && ch <= 0x28FF) { for (let k = 0; k < 8; k++) if (ch - 0x2800 >> k & 1) r(w * (.2 + DOTS[k][0] * .45), h * (.06 + DOTS[k][1] * .235), w * .26, h * .12); return; }
+  const mx = w / 2, my = h / 2;
+  const arms = (d, t) => { if (d & 1) r(mx - t / 2, 0, t, my + t / 2); if (d & 4) r(mx - t / 2, my - t / 2, t, h - my + t / 2); if (d & 8) r(0, my - t / 2, mx + t / 2, t); if (d & 2) r(mx - t / 2, my - t / 2, w - mx + t / 2, t); };
+  if (THIN[c]) return arms(THIN[c], 1);
+  if (BOLD[c]) return arms(BOLD[c], 2);
+  if (DOUBLE[c]) {
+    // 二重線は、太い腕を描いてから芯を背景色で抜く
+    const d = DOUBLE[c], f = g.fillStyle; arms(d, 5); g.fillStyle = g.back; arms(d, 3); g.fillStyle = f; return;
+  }
+  g.fillText(c, x + (span - 1) * w / 2 + w / 2, y + h * .74, w * span + 1);
+}
+
+// ── MP4 ──
+const u32 = n => [n >>> 24, n >>> 16 & 255, n >>> 8 & 255, n & 255], u16 = n => [n >> 8 & 255, n & 255], str = s => [...s].map(c => c.charCodeAt(0));
+const cat = a => { let n = 0; for (const x of a) n += x.length; const o = new Uint8Array(n); n = 0; for (const x of a) { o.set(x, n); n += x.length; } return o; };
+const box = (t, ...a) => { const b = cat(a.map(x => x instanceof Uint8Array ? x : new Uint8Array(x))); return cat([new Uint8Array(u32(b.length + 8)), new Uint8Array(str(t)), b]); };
+const table = (rows, f) => { const o = new Uint8Array(rows.length * 4); rows.forEach((r, i) => o.set(u32(f ? f(r) : r), i * 4)); return o; };
+function mp4(samples, avcC, w, h, fps) {
+  const n = samples.length, ts = fps * 512, dur = n * 512, zero = k => new Uint8Array(k);
+  const mat = [...u32(65536), ...zero(12), ...u32(65536), ...zero(12), ...u32(1 << 30)];
+  const ftyp = box('ftyp', str('isom'), u32(512), str('isomiso2avc1mp41'));
+  const make = off => {
+    const avc1 = box('avc1', zero(6), u16(1), zero(16), u16(w), u16(h), u32(72 << 16), u32(72 << 16), zero(4), u16(1), zero(32), u16(24), [255, 255], box('avcC', avcC), box('colr', str('nclx'), u16(1), u16(1), u16(1), [0]));
+    const stbl = box('stbl', box('stsd', u32(0), u32(1), avc1), box('stts', u32(0), u32(1), u32(n), u32(512)),
+      box('stss', u32(0), u32(samples.filter(s => s.key).length), table(samples.map((s, i) => s.key ? i + 1 : 0).filter(x => x))),
+      box('stsc', u32(0), u32(1), u32(1), u32(n), u32(1)), box('stsz', u32(0), u32(0), u32(n), table(samples, s => s.data.length)), box('stco', u32(0), u32(1), u32(off)));
+    const minf = box('minf', box('vmhd', u32(1), zero(8)), box('dinf', box('dref', u32(0), u32(1), box('url ', u32(1)))), stbl);
+    const mdia = box('mdia', box('mdhd', u32(0), u32(0), u32(0), u32(ts), u32(dur), u16(0x55C4), u16(0)), box('hdlr', u32(0), u32(0), str('vide'), zero(12), str('video'), [0]), minf);
+    const trak = box('trak', box('tkhd', u32(3), u32(0), u32(0), u32(1), u32(0), u32(dur), zero(8), u16(0), u16(0), u16(0), u16(0), mat, u32(w * 65536), u32(h * 65536)), mdia);
+    return box('moov', box('mvhd', u32(0), u32(0), u32(0), u32(ts), u32(dur), u32(65536), u16(256), zero(10), mat, zero(24), u32(2)), trak);
+  };
+  const off = ftyp.length + make(0).length + 8, data = cat(samples.map(s => s.data));
+  return cat([ftyp, make(off), box('mdat', data)]);
+}
+
+(async () => {
+  const buf = await (await fetch('/frames.bin')).arrayBuffer(), v = new DataView(buf);
+  const W = v.getUint16(4, true), H = v.getUint16(6, true), fps = v.getUint16(8, true);
+  // 1920x1080 に整数の升目で収める
+  const cw = Math.floor(1920 / W), chh = Math.floor(1080 / H), ox = (1920 - cw * W) >> 1, oy = (1080 - chh * H) >> 1;
+  const cv = new OffscreenCanvas(1920, 1080), g = cv.getContext('2d', { willReadFrequently: true });
+  g.textAlign = 'center'; g.font = `${(cw / 0.586).toFixed(2)}px ${FONT}`;
+  await document.fonts.load(g.font).catch(() => 0);
+  g.fillStyle = '#050a08'; g.fillRect(0, 0, 1920, 1080);
+  const samples = []; let desc;
+  const enc = new VideoEncoder({ output: (c, m) => { if (m?.decoderConfig?.description) desc = new Uint8Array(m.decoderConfig.description); const d = new Uint8Array(c.byteLength); c.copyTo(d); samples.push({ data: d, key: c.type === 'key' }); }, error: e => send('/fail', String(e)) });
+  enc.configure({ codec: 'avc1.640028', width: 1920, height: 1080, framerate: fps, bitrate: 12e6, avc: { format: 'avc' } });
+  const stills = new Set((new URLSearchParams(location.search).get('stills') || '').split(',').filter(Boolean).map(Number));
+  let p = 10, f = 0;
+  while (p < buf.byteLength) {
+    const n = v.getUint32(p, true); p += 4;
+    for (let i = 0; i < n; i++, p += 14) {
+      const at = v.getUint32(p, true), ch = v.getUint32(p + 4, true); if (!ch) continue;
+      const span = ch >> 24, code = ch & 0xffffff, x = ox + at % W * cw, y = oy + Math.floor(at / W) * chh;
+      g.back = `rgb(${v.getUint8(p + 11)},${v.getUint8(p + 12)},${v.getUint8(p + 13)})`;
+      g.fillStyle = g.back; g.fillRect(x, y, cw * span, chh);
+      if (code !== 32) { g.save(); g.beginPath(); g.rect(x, y, cw * span, chh); g.clip(); g.fillStyle = `rgb(${v.getUint8(p + 8)},${v.getUint8(p + 9)},${v.getUint8(p + 10)})`; glyph(g, code, x, y, cw, chh, span); g.restore(); }
+    }
+    const fr = new VideoFrame(cv, { timestamp: Math.round(f * 1e6 / fps), duration: Math.round(1e6 / fps) });
+    enc.encode(fr, { keyFrame: f % (fps * 2) === 0 }); fr.close();
+    if (stills.has(f)) await send(`/still?n=${f}`, await cv.convertToBlob({ type: 'image/png' }));
+    f++;
+    while (enc.encodeQueueSize > 8) await new Promise(r => setTimeout(r, 2));
+    if (f % 60 === 0) send('/progress', String(f));
+  }
+  await enc.flush();
+  await send('/video', new Blob([mp4(samples, desc, 1920, 1080, fps)]));
+})().catch(e => send('/fail', String(e.stack || e)));
+</script>

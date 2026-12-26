@@ -1,0 +1,2243 @@
+@name=English
+# English. "> " is the source text, "< " is the translation. {0} {1} are values. Keep it as short as the source.
+
+> 修理予算が足りない
+< Not enough repair budget
+
+> コピーを端末に頼んだ。貼れない時は、端末の設定で OSC 52 を許可する
+< Asked the terminal to copy. If you cannot paste, allow OSC 52 in its settings
+
+> 結果カードをコピーした。SNSやチャットに貼れます
+< Result card copied. Paste it anywhere
+
+> コピーできなかった
+< Copy failed
+
+> 命令中の減速 {0}
+< Slow time while typing: {0}
+
+> あり
+< yes
+
+> なし
+< None
+
+> 使い方の例: {0}
+< Example: {0}
+
+> 不明な命令: {0}   help で一覧
+< Unknown command: {0}   try help
+
+> 速度段を上げる / 下げる
+< Gear up / down
+
+> 停止
+< Stop
+
+> 機体の方位
+< Heading
+
+> 胴体の向き  正面へ戻す
+< Turn torso  Center it
+
+> 視線を上げる / 下げる
+< Look up / down
+
+> 敵へ向く / 別の敵を狙う
+< Face enemy / next enemy
+
+> 踏ん張る。射線に沿って足を開く
+< Brace, feet along the firing line
+
+> 発射
+< Fire
+
+> 主砲 / 機関砲 / 発煙弾
+< Main gun / MG / smoke
+
+> 狙う部位を変える
+< Change target part
+
+> 強測距。6秒よく当たるが、見つかる
+< Hard scan. Accurate 6s, but seen
+
+> 投棄。軽くなる代わりに何かを失う
+< Jettison. Lighter, at a price
+
+> 灯火の点灯 / 消灯
+< Lights on / off
+
+> 漏れた油圧系を隔離する
+< Isolate the leaking hydraulics
+
+> 切って浮いた電力を脚へ回す
+< Send freed power to the legs
+
+> 放熱器の開閉。閉じると見つかりにくい
+< Radiator. Closed is harder to spot
+
+> センサ切替 / 点の描き方
+< Sensor mode / dot style
+
+> 容器を抱える。艀に着いたら膝をつく
+< Pick up the core. Kneel at the barge
+
+> 計器の切替(小さい画面)
+< Switch panels (small screens)
+
+> 命令を打つ。打つ間は時間が遅くなる
+< Type a command. Time slows
+
+> 端末の計測値
+< Terminal stats
+
+> 停止。やり直し・タイトル・終了
+< Pause. Retry, title, quit
+
+> 武器格納 → 腕 → 脚 → 起立
+< Stow weapon → arm → leg → stand
+
+> 転倒の原因を見る
+< See why you fell
+
+> STEEL IGNITION / {0} {1}\n{2}  評価 {3}  {4}点\n{5}\n
+< STEEL IGNITION / {0} {1}\n{2}  Rank {3}  {4} pts\n{5}\n
+
+> 帰還
+< Return
+
+> 未帰還
+< Not returned
+
+> 完全帰還
+< Clean return
+
+> 制限なし
+< Any%
+
+> 残り {0}秒  収支 {1}  転倒 {2}回\n
+< {0}s left  Balance {1}  Falls {2}\n
+
+> 好判断: {0}  {1} {2}%→{3}%\n
+< Good call: {0}  {1} {2}%→{3}%\n
+
+> 記録は新しい版のゲームのもの。この版では上書きしない
+< The save file is from a newer version. This version will not overwrite it
+
+> 記録のファイルを読めない。他のソフトが使っている間は保存しない
+< Cannot read the save file. Nothing is saved while another program holds it
+
+> 記録を保存できなかった。次の機会にもう一度試す
+< Could not save. Will try again next time
+
+> 端末を初期化できません: {0}
+< Cannot initialize the terminal: {0}
+
+> 補機始動
+< Start the APU
+
+> 電源の種。ここが無いと何も点かない
+< The seed of power. Nothing lights up without it
+
+> 主機点火
+< Ignite the turbine
+
+> 1200kWの発電。立ち上がりは約4秒遅れる
+< 1200kW of power. Responds about 4s late
+
+> 主母線投入
+< Close the main bus
+
+> 脚・火器・センサ・冷却へ電気を配る
+< Feeds legs, weapons, sensors and cooling
+
+> 油圧昇圧
+< Raise hydraulics
+
+> 35MPa。冷えた油は粘く、暖まるまで鈍い
+< 35MPa. Cold oil is thick: sluggish until warm
+
+> 姿勢計整定
+< Settle the gyros
+
+> 傾きの基準。3基で多数決を取る
+< The tilt reference. Three units take a vote
+
+> 測距センサ
+< Ranging sensor
+
+> この機体に窓は無い。外界は点群で見る
+< No windows here. You see the world as points
+
+> 先読み計算機
+< Foresight computer
+
+> 毎秒数万通りの未来を計算し、転倒を予告する
+< Tens of thousands of futures a second
+
+> 平衡制御
+< Balance control
+
+> ここで初めて自分の脚で立つ
+< Only now does it stand on its own legs
+
+> KRG-7 KAGARI  MACHINE MONITOR  VER 7.02      灰浜重機械工業    (C) 1986-2084
+< KRG-7 KAGARI  MACHINE MONITOR  VER 7.02      HAIHAMA HEAVY MACHINERY    (C) 1986-2084
+
+> 姿勢計 3基の一致
+< Gyros, 3 units agree
+
+> 歩行制御 模型照合
+< Gait control, model check
+
+> 先読み {0}通り x 5秒
+< Foresight {0} runs x 5s
+
+> 油圧 A系 保圧
+< Hydraulics A, holding
+
+> 油圧 B系 保圧
+< Hydraulics B, holding
+
+> 継手 滲み
+< joint seep
+
+> 右膝シリンダ 交換後 運転時間
+< R knee cylinder, hours since swap
+
+> 前回任務の損傷記録
+< Damage log, last mission
+
+> 2件
+< 2 items
+
+> 端末 {0}x{1}桁  演算 {2}並列  描画 {3}ms
+< Terminal {0}x{1}  {2} threads  draw {3}ms
+
+> 運転記録
+< Service log
+
+> 灰浜 第一埠頭  回収
+< Pier 1, recovery
+
+> 帰還  左足首 摩耗
+< Returned  L ankle worn
+
+> 灰浜 変電所    調査
+< Substation, survey
+
+> 帰還  損傷なし
+< Returned  no damage
+
+> 灰浜 貯油区    回収
+< Tank Farm, recovery
+
+> 転倒1回  頭部センサ 交換
+< 1 fall, new sensor
+
+> 灰浜 第二埠頭  救難
+< Pier 2, rescue
+
+> 中止  右膝 シリンダ破断
+< Aborted, R knee
+
+> 整備場        試運転
+< Hangar, test run
+
+> 右膝 交換  合格
+< R knee replaced  passed
+
+> 起動手順
+< Startup sequence
+
+>  Enter  {0} を実行 
+<  Enter  {0} 
+
+>  Enter  出撃 
+<  Enter  Sortie 
+
+> [A] 自動で全手順
+< [A] Run all automatically
+
+> 系統の状態
+< System state
+
+> 補機 APU
+< APU
+
+> 主機 TURBINE
+< MAIN TURBINE
+
+> 主母線
+< Main bus
+
+> 油圧ポンプ A/B
+< Hyd pumps A/B
+
+> 冷却・放熱
+< Cooling
+
+> 放熱器 開
+< Radiator open
+
+> 姿勢計 x3
+< Gyros x3
+
+> 一致  傾き 0.2°
+< Agree  tilt 0.2°
+
+> 86,400 点/秒
+< 86,400 pts/s
+
+> 稼働
+< Running
+
+> 直立  余裕 66cm
+< Standing  66cm
+
+> 整備長より
+< From the chief mechanic
+
+> 右膝は換えたばかりだ。慣らしが済むまで無茶をするな。
+< That right knee is brand new. Go easy until it's run in.
+
+> おまえさんが走らせたい時と、膝が走れる時は違う。
+< When you want to run and when the knee can run are not the same.
+
+> 計器の「先読み」を見ろ。倒れる未来は、倒れる前に見える。
+< Watch the foresight. You can see the fall before you fall.
+
+> この機体に窓は無い。あなたの端末が、機体の表示装置そのものです。
+< This machine has no windows. Your terminal is its display.
+
+> Enter 次の手順   A 自動   H 操作一覧   Esc 停止
+< Enter next step   A auto   H controls   Esc pause
+
+> 右
+< right
+
+> 左
+< left
+
+> [:] で命令入力。例: iso b / rad open / stance brace
+< [:] to type a command, e.g. iso b / rad open / stance brace
+
+> F 武器格納   J {0}腕を接地(3回)   K {1}脚を引き寄せる   Space 起立   I 隔離   : 命令   F5 転倒の原因   Esc 停止
+< F stow weapon   J plant {0} arm (x3)   K pull in {1} leg   Space stand   I isolate   : command   F5 why you fell   Esc pause
+
+> W/S 速度段  A/D 方位  X 停止  B 踏ん張り  T 敵へ向く  Space 発射  1-3 武装  F 強測距  J 投棄  L 灯火  I 隔離  R 放熱器  O 脚へ電力  V センサ  P 計器  H 操作一覧
+< W/S Gear  A/D Turn  X Stop  B Brace  T Face enemy  Space Fire  1-3 Weapon  F Hard scan  J Jettison  L Lights  I Isolate  R Radiator  O Leg power  V Sensor  P Panel  H Help
+
+> 命令   時間 x0.25
+< COMMAND   time x0.25
+
+> 命令
+< COMMAND
+
+> [Tab] 補完   [Enter] 実行   [Esc] 取消
+< [Tab] Complete   [Enter] Run   [Esc] Cancel
+
+> 投棄  時間 x0.25
+< JETTISON  time x0.25
+
+> 今のまま {0}t
+< As is {0}t
+
+> 転倒 {0}%
+< Fall {0}%
+
+> 数字で投棄。元には戻せない。他のキーで閉じる
+< Number to drop. No undo. Any other key closes
+
+> 歩く
+< Walk
+
+> 速度を「巡航」まで上げる
+< Raise speed to Cruise
+
+> 速さは段で指示する。押し続けなくてよい。機体は遅れて付いてくる
+< Speed is set in gears. No need to hold the key. The machine follows with a lag
+
+> 止まる
+< Stop
+
+> 停止を指示して、止まりきるまで待つ
+< Order a stop and wait until it is still
+
+> 24トンはすぐには止まれない。止まるにも数歩かかる
+< 24 tons cannot stop at once. It takes a few steps
+
+> 先読みを見る
+< Read the foresight
+
+> 「強行」まで上げ、赤くなったらすぐ「巡航」へ戻す
+< Go up to Rush. When it turns red, drop back to Cruise
+
+> [W] を2回 → 赤くなったら [S] を2回
+< [W] twice → on red, [S] twice
+
+> 先読みは5秒先に倒れる確率。赤くなったら、まだ間に合う
+< Foresight is the chance of falling within 5s. Red means there is still time
+
+> 構えて撃つ
+< Brace and fire
+
+> 敵へ向き、踏ん張り、構えが完成したら撃つ
+< Face the enemy, brace, and fire once set
+
+> 砲の反動は機体を倒す。「今撃つ」と「踏張って撃つ」を見比べる
+< Recoil can topple you. Compare "Fire now" with "Brace, fire"
+
+> 隠れる
+< Hide
+
+> 灯火を消し、「露見」が下がるのを見る
+< Turn off the lights and watch Exposure drop
+
+> 熱・灯火・測距・動きで見つかる。何かを切れば、何かを失う
+< Heat, light, scanning and motion give you away. Every cut has a cost
+
+> 起き上がる
+< Get up
+
+> 上になった側の腕と脚で起こす
+< Use the arm and leg on the upper side
+
+> [F] → [J] を3回 → [K] → [Space]
+< [F] → [J] x3 → [K] → [Space]
+
+> 転倒は終わりではない。ただし修理費と時間を失う
+< A fall is not the end, but it costs money and time
+
+> 訓練終了
+< Training complete
+
+> 先読みを見て、急ぐか、止まるか、撃つかを決める
+< Read the foresight, then decide: hurry, stop, or fire
+
+> [Enter] タイトルへ
+< [Enter] To title
+
+> 撃破は目的ではない。壊れても、自分の脚で帰れば成功
+< Kills are not the goal. Damaged or not, walking home is success
+
+> 訓練 {0}/{1}  {2}
+< TRAINING {0}/{1}  {2}
+
+>  [N] 次へ飛ばす   [Esc][M] タイトルへ 
+<  [N] Skip   [Esc][M] Title 
+
+> MISSION  時間と収支
+< MISSION  Time and money
+
+> 期限
+< Limit
+
+> 残り{0}m  要{1}m/s
+< {0}m left  need {1}m/s
+
+> 離岸まで。残り{0}m
+< to cast-off, {0}m
+
+> A系油
+< Oil A
+
+> B系油
+< Oil B
+
+> 空になるまで
+< until empty
+
+> 作動油
+< Oil
+
+> 隔離中 右脚85%
+< isolated, R leg 85%
+
+> 隔離中 左脚85%
+< isolated, L leg 85%
+
+> 漏れなし
+< no leak
+
+> 燃料
+< Fuel
+
+> 撃てる敵はいない
+< None can fire
+
+> 装填中  敵{0}機
+< loading  {0} enemy
+
+> 狙えずにいる
+< cannot aim
+
+> 狙っている。外せ
+< aiming. Break it
+
+> 敵の砲
+< En. gun
+
+> 収支
+< Balance
+
+> 報酬{0} 支出{1}
+< fee {0} cost {1}
+
+> 露見 {0}/{1}
+< Exp {0}/{1}
+
+> 熱
+< Ht
+
+> 灯
+< Lt
+
+> 測
+< Sc
+
+> 動
+< Mv
+
+> 砲
+< Gn
+
+> DRIVE  指令 / 実際
+< DRIVE  Order / actual
+
+> 直立
+< Upright
+
+> 踏ん張り
+< Braced
+
+> 構え中
+< Bracing
+
+> 歩行
+< Walking
+
+> 転倒
+< Fall
+
+> 構え
+< Stance
+
+> 路面 μ{0}
+< Ground μ{0}
+
+> 歩容
+< Gait
+
+> 支持 左
+< Left
+
+> 支持 右
+< Right
+
+> いま操作すれば滑らか
+< Smooth if you act now
+
+> 足が宙。操作は荒れる
+< Foot in air: rough
+
+> 荒さ {0}%
+< Rough {0}%
+
+> {0}秒/歩  線の後は着地点を変更不可
+< {0}s/step  Fixed after the line
+
+> LEG LOAD  脚の負荷
+< LEG LOAD
+
+> 左|列
+< L
+
+> 右|列
+< R
+
+> 股
+< Hip
+
+> 膝
+< Knee
+
+> 足
+< Ankle
+
+> 脚の力
+< Power
+
+> 床反力 垂直
+< Ground vert
+
+> 床反力 水平
+< Ground horz
+
+> 正常
+< OK
+
+> シリンダ損傷  力 {0}%
+< Cylinder hit, power {0}%
+
+> 力 {0}%
+< Power {0}%
+
+> 頭部
+< Head
+
+> 測距の欠落 {0}%
+< Scan gaps {0}%
+
+> 姿勢
+< Gyro
+
+> 姿勢計 {0}/3基
+< Gyros {0} of 3
+
+> 左腕
+< L arm
+
+> 下敷き
+< Pinned
+
+> 駆動部 停止
+< Drive out
+
+> 容器を把持
+< Holding core
+
+> 右腕
+< R arm
+
+> 砲なし
+< No gun
+
+> 左脚
+< L leg
+
+> 右脚
+< R leg
+
+> 油圧
+< Hyd
+
+> 両系 漏れ
+< Both leaking
+
+> A系 漏れ
+< Sys A leaking
+
+> B系 漏れ
+< Sys B leaking
+
+> B系 隔離中
+< Sys B isolated
+
+> A系 隔離中
+< Sys A isolated
+
+> 上の腕と脚で起き上がる
+< Rise with the upper arm and leg
+
+> 踏み出しが狭い。巡航でも倒れる
+< Short stride. Even Cruise falls
+
+> 速歩は危うく、強行は倒れる
+< Trot is risky, Rush will fall
+
+> 強行は倒れる
+< Rush will make you fall
+
+> 先読みが粗く、転倒率は幅を持つ
+< Foresight is coarser
+
+> 腰の旋回が遅い
+< Slow torso turn
+
+> 左が重く、左へ倒れやすい
+< Left-heavy, tends to fall left
+
+> HPは無い。壊れた部品が性能を変える
+< No HP. Broken parts change handling
+
+> FORESIGHT  先読み 5秒
+< FORESIGHT  Next 5 s
+
+> このまま
+< As is
+
+> 今撃つ
+< Fire now
+
+> 踏張って撃つ
+< Brace, fire
+
+> 被弾したら
+< If hit
+
+> 今
+< now
+
+> 5秒後
+< +5s
+
+> 低精度 {0}通り
+< Low precision {0}
+
+> {0}通り x4
+< {0} runs x4
+
+> 余裕[m]
+< Margin [m]
+
+> BALANCE  足場と捕捉点
+< BALANCE  Footing & capture
+
+> 余裕 cm
+< Margin cm
+
+> 後
+< back
+
+> 前
+< fwd
+
+> 偏り
+< Lean
+
+> 状態
+< State
+
+> 危険
+< Danger
+
+> 注意
+< Caution
+
+> 安定
+< Stable
+
+> 接地圧
+< Pressure
+
+> 突風
+< Gust
+
+> TACTICAL  前方 250m
+< TACTICAL  250m ahead
+
+> ▣ 艀
+< ▣ Barge
+
+> ■ 容器
+< ■ Core
+
+> 環 50m
+< Ring 50m
+
+> FIRE CONTROL  弾着予測 512発
+< FIRE CONTROL  512 shots
+
+> 行動停止
+< Disabled
+
+> 強測距中
+< Hard scan
+
+> 発煙中
+< Smoke
+
+> 追尾中
+< Tracking
+
+> 遮蔽中
+< Behind cover
+
+> 敵なし
+< No target
+
+> 部位
+< Part
+
+> 当たる割合
+< Hit share
+
+> 破損
+< out
+
+> 命中率 10秒
+< Hit chance, 10 s
+
+> 命中
+< Hit
+
+> 距離 {0} m
+< Range {0} m
+
+> 散布 {0} m 1σ
+< Spread {0} m 1σ
+
+> 弾着 {0} 秒後
+< Impact in {0} s
+
+> [Tab] 部位  歩くと揺れる。山を待って撃つ
+< [Tab] Part  It sways: fire at the peak
+
+> 投棄済
+< dropped
+
+> 残{0}
+< x{0}
+
+> 発射不可
+< Cannot fire
+
+> [1] 主砲
+< [1] Main gun
+
+> 弾切れ
+< Out of ammo
+
+> 発射不可  {0}
+< Cannot fire  {0}
+
+> 装填 {0}秒
+< Loading {0}s
+
+> 発射可能
+< Ready
+
+> 砲身 {0}°C
+< Barrel {0}°C
+
+> 発電
+< Output
+
+> 負荷
+< Load
+
+> 蓄電
+< Battery
+
+> 灯火 点
+< Lights on
+
+> 灯火 消
+< Lights off
+
+> 測距 切
+< Scan off
+
+> 測距 能動
+< Scan active
+
+> 測距 受動
+< Scan passive
+
+> [O] 浮いた {0}kW を脚へ +{1}%
+< [O] Freed {0}kW to legs +{1}%
+
+> [O] 浮いた {0}kW は節約中
+< [O] Freed {0}kW, being saved
+
+> A 脚
+< A Legs
+
+> B 火器
+< B Guns
+
+> C センサ
+< C Sensor
+
+> D 冷却
+< D Cool
+
+> 左膝
+< L knee
+
+> 右膝
+< R knee
+
+> 機関
+< Engine
+
+> 砲身
+< Barrel
+
+> 放熱器 {0}
+< Radiator {0}
+
+> 開
+< open
+
+> 閉
+< shut
+
+> 冷却100% 敵に見つかりやすい
+< Cooling 100%, easy to spot
+
+> 冷却45% 敵に見つかりにくい
+< Cooling 45%, hard to spot
+
+> 膝は120°Cを超えると力が落ちる
+< Knees weaken above 120°C
+
+> A系 左+腕
+< A L+arms
+
+> B系 右+腰
+< B R+hip
+
+> 油量 {0}%  {1}
+< Oil {0}%  {1}
+
+> 隔離中
+< isolated
+
+> 漏れ
+< leaking
+
+> 隔離すると漏れは止まるが、その側の脚の力は85%になる
+< Isolating stops the leak, but that leg drops to 85%
+
+> 60秒推移
+< Last 60s
+
+> 右膝温度
+< R knee temp
+
+> LOADOUT  装備と重量
+< LOADOUT  Gear and weight
+
+> 全備重量
+< Total weight
+
+> 片足の接地圧
+< One-foot pressure
+
+> 容器を抱えた重量
+< Weight with core
+
+> 巡航の消費電力
+< Cruise power use
+
+> 重いほど止まりにくく、膝への負担も増える。燃料は歩くと減る。
+< Heavier is harder to stop and wears the knees. Fuel burns off as you walk.
+
+> FORESIGHT  右膝をやられた後に、横を撃つと
+< FORESIGHT  Firing sideways with a bad right knee
+
+> 巡航 3.2 m/s
+< Cruise 3.2 m/s
+
+> 速歩 4.0 m/s
+< Trot 4.0 m/s
+
+> 停止して踏ん張り
+< Stopped, braced
+
+> {0}通りの未来
+< {0} futures
+
+> 水色 中央  橙 下位5%
+< Cyan mid, amber low 5%
+
+> 縦 余裕  横 5秒
+< Up margin, across 5 s
+
+> 条件: 右膝60%、濡れた路面、突風あり
+< Conditions: R knee 60%, wet ground, gusts
+
+> 軽い砲に替えるか、撃つ前に止まれば下がる。
+< A lighter gun, or stopping first, lowers it.
+
+> 2084年11月、封鎖区・灰浜。夜、雨。
+< Nov 2084, Haihama sealed zone. Night, rain.
+
+> 岸壁に残された演算記録の容器(1.8t)を回収する。
+< Recover the data core (1.8t) left on the quay.
+
+> 警備機「番犬」がいる。止まれなくなった機械だ。
+< A guard unit, "Watchdog", is out there. It cannot stop.
+
+> 1. 冷間起動    系統を順に立ち上げる
+< 1. Cold start  Bring systems up in order
+
+> 2. 岸壁を歩く  速度段と方位だけで進む
+< 2. Quay        Move by gear and heading
+
+> 3. 接敵        撃つか、隠れて抜けるか
+< 3. Contact     Shoot, or slip past unseen
+
+> 4. 回収        止まって [K]。重心が左へ偏る
+< 4. Recover     Stop, then [K]. Weight shifts left
+
+> 5. 帰還        潮が満ちる前に艀へ
+< 5. Return      Barge before high tide
+
+> 成功条件は、機体が自分の脚で帰ること。
+< Success: the machine walks home by itself.
+
+> 報酬 {0}   期限内 +{1}   期限 {2}
+< Pay {0}   On time +{1}   Limit {2}
+
+> 控除 弾薬・燃料・修理費
+< Minus ammo, fuel, repairs
+
+> 整備記録
+< Maintenance log
+
+> 右膝シリンダ  交換済み 運転0.4h
+< R knee cylinder  replaced, 0.4h
+
+> 頭部センサ    清掃済み
+< Head sensor      cleaned
+
+> B系配管       継手に滲み
+< Sys B piping     joint seeping
+
+> 増加装甲は被弾の揺れと損傷を減らす。重くはなる。
+< Extra armor softens hits, but adds weight.
+
+> 右腕の主砲は、左で抱える容器と釣り合う重りにもなる。
+< The right-arm gun also balances the core on the left.
+
+> ↑↓ 項目   ←→ 変更   Enter 起動手順へ   H 操作一覧   Esc 停止
+< ↑↓ item   ←→ change   Enter start-up   H controls   Esc pause
+
+> ROUTE  {0}  北 →
+< ROUTE  {0}  North →
+
+> ▲ 艀
+< ▲ Barge
+
+> 海
+< Sea
+
+> 現在 {0} x {1} 桁    必要 {2} x {3} 桁以上    標準 280 x 72 桁
+< Now {0} x {1}    Needs {2} x {3} or more    Standard 280 x 72
+
+> F11 で全画面にし、Ctrl + マイナス(またはCtrl+ホイール)で文字を小さくしてください。
+< Press F11 for full screen, then Ctrl + minus (or Ctrl + wheel) to shrink the text.
+
+> 1920x1080なら約12pt(標準の配置は約9pt)が目安です。大きさを変えると自動で始まります。
+< On 1920x1080 use about 12pt (about 9pt for the standard layout). It starts once the size fits.
+
+> Ctrl+C で終了
+< Ctrl+C to quit
+
+> 日本語入力がONです。半角/全角キーでOFFにしてください(停止中)
+< An input method (IME) is on. Turn it off to continue (paused)
+
+> 再開
+< Resume
+
+> 同じ条件でやり直す
+< Retry from the start
+
+> 救難信号を出して退く(未帰還になる)
+< Send the call and withdraw (not returned)
+
+> 救難信号を出す(未帰還になる)
+< Call for rescue (counts as not returned)
+
+> 契約を破棄してタイトルへ
+< Abandon the contract, to title
+
+> タイトルへ
+< To title
+
+> 終了
+< Quit
+
+> PAUSE  停止中
+< PAUSE
+
+> KRG-7 篝  {0}t   {1} {2}   {3}{4}
+< KRG-7 KAGARI  {0}t   {1} {2}   {3}{4}
+
+> KRG-7 篝   {0}
+< KRG-7 Kagari   {0}
+
+>   区間{0} {1}
+<   Split {0} {1}
+
+>   自己ベスト {0}
+<   Best {0}
+
+> 先読み {0}通り x {1}/秒 
+< Foresight {0} runs x {1}/s 
+
+> 重心と捕捉点。●へ足を置けば止まれる
+< Mass center, capture point: a foot on ● stops you
+
+> 足が届く限界と足裏。水色は次の着地点
+< Reach limit and feet. Cyan is the next step
+
+> これから1歩ぶんの重心の動き
+< Where the mass goes over the next step
+
+> 踏ん張った時の足場。[B] の間だけ出る
+< Braced footing, shown only while [B] is on
+
+> 地図: 見えている敵、見失った敵、艀
+< Map: enemy in sight, enemy lost, barge
+
+> 水色 橙
+< Cyan amber
+
+> 先読みの線: 中央の見通し、下位5%の見通し
+< Foresight lines: middle outcome, worst 5%
+
+> HELP  操作
+< HELP  Controls
+
+> 転倒したら
+< After a fall
+
+> 計器の見方
+< Reading the gauges
+
+> 迷ったら画面の下の FORESIGHT。赤ければ減速か踏ん張り。
+< When unsure, read FORESIGHT at the bottom. If red, slow down or brace.
+
+> 開いている間は時間が止まる。何かキーを押すと戻る
+< Time stops while this is open. Any key closes it
+
+> TIMELINE  直近30秒
+< TIMELINE  Last 30 s
+
+> 平衡の余裕
+< Balance margin
+
+> 先読みの転倒率
+< Fall risk
+
+> 速度(水色=指令)
+< Speed (cyan=set)
+
+> 電力負荷
+< Power load
+
+> {0}秒
+< {0}s
+
+> RETURN  帰還
+< RETURN
+
+> CAUSE  何が起きたか
+< CAUSE  What happened
+
+> {0}秒  {1}
+< {0}s  {1}
+
+> 着艀を確認。よく連れて帰った。
+< Barge contact confirmed. Well brought home.
+
+> 着艀を確認。容器が無いので報酬は出ない。
+< Barge contact confirmed. No container, so no pay.
+
+> 整備長
+< Chief
+
+> 膝はひどい。だが、脚で帰ってきた。
+< The knee's a mess. But it walked home.
+
+> 機体
+< Unit
+
+> 主機停止。余熱 3時間。
+< Turbine off. 3 hours of heat left.
+
+> 未帰還: {0}
+< Not returned: {0}
+
+> 先読みは転倒の {0} 秒前に警告していた
+< Foresight warned {0} s before the fall
+
+> {0}脚の力は {1}%。足の振り出しが追いつかず、
+< The {0} leg was at {1}%. The swing was late,
+
+> 着地点が捕捉点に届かなくなって倒れた。
+< and the foot missed the capture point.
+
+> 記録された転倒はありません。
+< No falls recorded.
+
+> STRIDE  一歩ごとの踏み出し
+< STRIDE  Reach needed per step
+
+> WHAT IF  3秒前からやり直した場合
+< WHAT IF  Replayed from 3 s before
+
+> 転倒すると、やり直した場合の転倒率が出ます。
+< After a fall, other choices are rated here.
+
+> 同じ物理で各4000通りを計算
+< 4000 runs each, same physics
+
+> GOOD CALL  好判断
+< GOOD CALL
+
+> この任務ではまだありません。
+< None yet on this mission.
+
+> 危険を下げた操作が残ります。
+< Risk-cutting moves go here.
+
+> {0}秒 {1}
+< {0}s {1}
+
+> LEDGER  収支
+< LEDGER
+
+> 差引
+< Net
+
+> 時間は止まっている。Esc か Enter で操縦へ戻る
+< Time is stopped. Esc or Enter returns to the cockpit
+
+> Enter タイトルへ   R もう一度   Y 結果カードをコピー   P 収支/スコア
+< Enter title   R again   Y copy result card   P ledger/score
+
+> Enter 修理と次の任務へ   Y 結果カードをコピー   P 収支/スコア
+< Enter repairs and next mission   Y copy result card   P ledger/score
+
+> Enter タイトルへ   Y 結果カードをコピー   P 収支/スコア
+< Enter title   Y copy result card   P ledger/score
+
+> SCORE  評価
+< SCORE
+
+> 評価
+< Rank
+
+> {0}点
+< {0} pts
+
+> 初めての記録
+< First record
+
+> 記録更新 {0}
+< New record {0}
+
+> 記録との差 {0}
+< vs best {0}
+
+> 危険の推移
+< Risk over time
+
+> 自己最高を更新
+< New high score
+
+> 自己最高 {0}点
+< High score {0}
+
+>  [Y] 結果カードをコピー 
+<  [Y] Copy result card 
+
+> 脚
+< Leg
+
+> 必要 / 限界 m
+< need / limit m
+
+> REPAIR  どこを直すか
+< REPAIR  What to fix
+
+> 1本目は、前の任務の傷を抱えたまま出る。直せるのは帰ってから。
+< You start with old damage. Repairs come after the first trip.
+
+> 直す所は無い。
+< Nothing to repair.
+
+> いま
+< now
+
+> 修理後
+< after
+
+> 価格
+< cost
+
+> 修理予算
+< Repair budget
+
+> 残した予算は、そのまま契約の得点になる。
+< Budget you keep counts as contract score.
+
+> 直さない損傷は、次の任務へ持ち越す。
+< Damage left unrepaired carries over.
+
+> NEXT  次の任務
+< NEXT  Next mission
+
+> 期限 {0}  突風 {1}  敵 {2}
+< Limit {0}  Gust {1}  Foes {2}
+
+> [←][→] 行き先を変える
+< [←][→] change destination
+
+> 行き先は1つだけ
+< Only one destination
+
+> FORESIGHT  容器を抱えた時の転倒率
+< FORESIGHT  Fall risk with cargo
+
+> 修理前
+< before
+
+>  で被弾
+< , when hit
+
+> 漏れた系統は、隔離した力(85%)で計算
+< Leaking side assumed isolated (85%)
+
+> ↑↓ 選ぶ   Space 直す/やめる   ←→ 行き先   Enter 出撃   H 操作一覧   Esc 停止
+< ↑↓ select   Space repair/undo   ←→ destination   Enter sortie   H controls   Esc pause
+
+> 欠落 {0}%
+< gaps {0}%
+
+> 損傷
+< damaged
+
+> {0} {1}点
+< {0} {1}
+
+> 期限内に帰還
+< Home on time
+
+> 帰還 遅れ
+< Home, late
+
+> 次はここ
+< Next
+
+> 契約の得点 {0}
+< Contract score {0}
+
+> 修理予算 {0}
+< Repair budget {0}
+
+> COMPLETE  契約完了
+< COMPLETE
+
+> BANKRUPT  契約打ち切り
+< BANKRUPT
+
+> CLOSED  契約終了
+< CLOSED
+
+> 全部の帰路から、自分の脚で帰った。
+< You walked home from every trip.
+
+> 回収費で修理予算が尽きた。機体は引き上げられる。
+< Salvage fees drained the budget. The machine is taken away.
+
+> 帰れなかった帰路がある。
+< You did not make it home every time.
+
+> 帰路の合計
+< Trips total
+
+> 残した修理予算
+< Budget kept
+
+> 全部帰還の加算
+< All-home bonus
+
+> {0} まで あと {1}点
+< {1} points to rank {0}
+
+> これまでの契約
+< Past contracts
+
+> {0}. {1} {2}   帰還 {3}/{4}   残した予算 {5}   {6}
+< {0}. {1} {2}   home {3}/{4}   budget kept {5}   {6}
+
+> Enter タイトルへ   Esc 停止
+< Enter title   Esc pause
+
+> 操作訓練
+< Training
+
+> 約3分で、歩く・撃つ・起きるを覚える
+< About 3 min: walk, shoot, get back up
+
+> 契約 {0}
+< Contract: {0}
+
+> 続きから。{0}本目 / 全{1}本
+< Continue: trip {0} of {1}
+
+> 帰路{0}本。直す場所を選んで続ける
+< {0} trips home. Choose what to repair
+
+> 全行程 灰浜第三埠頭
+< Full run: Haihama Pier 3
+
+> 整備から始めて、容器を持ち帰る
+< Start in the hangar and bring the core home
+
+> 帰路 {0}
+< Return: {0}
+
+> ランダム任務
+< Random mission
+
+> ◀ #{0} ▶  番号ごとに条件が変わる
+< ◀ #{0} ▶  each number is different
+
+> 転倒の例を見る
+< Watch a fall
+
+> なぜ倒れ、どうすれば防げたか
+< Why it fell, and what would have saved it
+
+> 帰還の例を見る
+< Watch a return
+
+> 帰り着いた記録とスコア
+< A safe return and its score
+
+> 窓のない操縦席で、24トンの二足機を、自分の脚で帰らせる。
+< In a cockpit with no windows, walk a 24-ton biped home on its own legs.
+
+> 契約
+< Contract
+
+> 任務
+< Mission
+
+> 目安 {0}  -:--.--  
+< par {0}  -:--.--  
+
+> 修理予算 {0} で始める。期限内に帰るたびに +{1}、未帰還は回収費 -{2}
+< Repair budget starts at {0}. +{1} per on-time return, -{2} if lost
+
+> まず訓練(約3分)。帰還すると、ここに記録が残る
+< Start with training (3 min). Records appear here
+
+> 右端の数字が自己最高。◆ は荷物あり・転倒なし・投棄なし
+< Right column: your best. ◆ = cargo kept, no falls, nothing dropped
+
+> [↑][↓] 選ぶ   [Enter] 決定   [H] 操作一覧   [Esc] 停止
+< [↑][↓] Select   [Enter] Start   [H] Controls   [Esc] Pause
+
+> [←][→] 番号を変える   [R] 引き直す   最初の番号は日替わりで、全員同じ
+< [←][→] Change number   [R] Reroll   Today's number is the same for all
+
+> 期限 {0}   距離 {1}m   敵 {2}   突風 {3}m/s²   発煙弾 {4}
+< Limit {0}   Distance {1}m   Enemies {2}   Gusts {3}m/s²   Smoke {4}
+
+> 評価S 達成。残るのは時間だけ
+< Rank S. Only the clock is left
+
+> 未挑戦。帰還すると、ここに記録が残る
+< Not tried yet. Return to set a record
+
+> ◆ 完全帰還 = 荷物あり・転倒なし・投棄なし
+< ◆ Clean = cargo kept, no falls, nothing dropped
+
+> FWD SENSOR  融合
+< FWD SENSOR  Fused
+
+> FWD SENSOR  LIDAR 距離色
+< FWD SENSOR  LIDAR range colors
+
+> FWD SENSOR  赤外
+< FWD SENSOR  Infrared
+
+> ┴ 脚
+< ┴ Legs
+
+> 歩行障害
+< Lame
+
+> 接近中
+< closing
+
+> 狙い {0}  命中 {1}%
+< Aim {0}  Hit {1}%
+
+> 敵の捕捉 {0}%  照準できない
+< Enemy lock {0}%  cannot aim
+
+> 敵の捕捉 {0}%  装填 {1}秒
+< Enemy lock {0}%  loads in {1}s
+
+> 狙われている {0}秒
+< Being aimed at {0}s
+
+>  今撃つと転倒 {0}% 
+<  Fire now: fall {0}% 
+
+>   狙われている {0}秒   被弾したら転倒 {1}%  
+<   Being aimed at {0}s   If hit, fall {1}%  
+
+> RECOVERY  起立手順
+< RECOVERY  Steps
+
+> {0}側面を下にして停止
+< Stopped, lying on its {0} side
+
+> 容器を放し、武器を畳む
+< Drop the core, fold the weapon
+
+> 武器を畳む
+< Fold the weapon
+
+> {0}腕を前へ回し、地面につく
+< Plant the {0} arm in front
+
+> {0}脚を引き寄せる
+< Pull in the {0} leg
+
+> 押し上げ、{0}腕を抜く
+< Push up and free the {0} arm
+
+> [J] 3回
+< [J] x3
+
+> 済
+< OK
+
+> 作動油圧 A系
+< Pressure, sys A
+
+> 作動油圧 B系
+< Pressure, sys B
+
+> {0} MPa  (起立に {1} 必要)
+< {0} MPa  ({1} needed to stand)
+
+> 圧が足りない。[I] で隔離を戻すか、昇圧を待つ
+< Pressure too low. [I] to reopen a line, or wait
+
+> 3秒前の時点の転倒率: そのまま {0}%
+< Fall risk 3s before: {0}% if unchanged
+
+> [F5] 原因と、別の操作をした場合の計算結果を見る
+< [F5] See the cause, and what other moves would have done
+
+> いまは直せない
+< Cannot repair now
+
+> 無い項目
+< No such item
+
+> 直す所が無い
+< Nothing to repair
+
+> 同じ場所を二重に直せない
+< Already repairing that
+
+> 実際の操作を続ける
+< As actually played
+
+> 速歩(4.0)へ減速
+< Slow to Trot (4.0)
+
+> 巡航(3.2)へ減速
+< Slow to Cruise (3.2)
+
+> 停止する
+< Stop
+
+> 踏ん張る [B]
+< Brace [B]
+
+> 未知の区画
+< Unknown sector
+
+> 期限が短い
+< The time limit is short
+
+> 霧の中に敵がいる
+< Enemies in the fog
+
+> 風が強く、床が弱い
+< Strong wind, weak floors
+
+> 敵が道を塞いでいる
+< Enemies block the way
+
+> 好判断 {0}  {1} {2}→{3}%
+< Good call: {0}  {1} {2}→{3}%
+
+> 敵の捕捉
+< Enemy lock
+
+> 転倒率
+< Fall risk
+
+> 転倒 DOWN   起立手順を実行
+< DOWN   Run the recovery steps
+
+> このままでは転倒 {0}%   減速 [S] / 踏ん張り [B]
+< Falling at this rate {0}%   Slow [S] / Brace [B]
+
+> 燃料切れ  蓄電で残り{0}秒
+< Out of fuel  {0}s on battery
+
+> 期限切れ   離岸まで {0}秒
+< Past the deadline   Barge leaves in {0}s
+
+> 床の限界 {0}t を超過 {1}t   [J] 投棄
+< Over floor limit {0}t: {1}t   [J] Jettison
+
+> 蓄電 残少   bus d off
+< Battery low   bus d off
+
+> 容器が落ちている   止まって [K] で抱える
+< Core on the ground   Stop and [K] to pick up
+
+> 艀に着いた   [K] 膝をつき、主機を止める
+< At the barge   [K] Kneel and shut down
+
+> 艀に着いた   [X] 停止
+< At the barge   [X] Stop
+
+> 容器がある   [K] 抱える
+< Core here   [K] Pick up
+
+> 容器がある   [X] 停止
+< Core here   [X] Stop
+
+> 構えと射線がずれている   [B] を2回で踏み直し
+< Stance is off the firing line   [B] twice to reset
+
+> 油圧A系 漏れ 空まで{0}秒   [I] 隔離(左脚の力85%)
+< Sys A leak, empty in {0}s   [I] Isolate (L leg 85%)
+
+> 油圧B系 漏れ 空まで{0}秒   [I] 隔離(右脚の力85%)
+< Sys B leak, empty in {0}s   [I] Isolate (R leg 85%)
+
+> 膝 過熱   減速 [S]
+< Knee overheating   Slow [S]
+
+> 姿勢余裕 低下  転倒 {0}%
+< Balance margin low  Fall {0}%
+
+> 起き上がれない。姿勢計か油圧が残っていない
+< Cannot stand. No gyro or no pressure left
+
+> 艀が出た。期限を60秒過ぎた
+< The barge left, 60s past the deadline
+
+> 燃料も蓄電も尽きた。もう動けない
+< Fuel and battery are gone. It cannot move
+
+> 救難信号を出し、機体を置いて退いた
+< You called for rescue and left the machine
+
+> 容器 1.8t 把持。艀まで帰る
+< Core 1.8t held. Return to barge
+
+> 主砲 なし
+< No main gun
+
+> 機関砲 なし
+< No MG
+
+> 右腕 下敷き
+< R arm pinned
+
+> 転倒中
+< Down
+
+> 左腕 停止
+< L arm out
+
+> 射撃不要
+< No need to fire
+
+> {0} 破損済
+< {0}: destroyed
+
+> [Tab] 次の部位
+< [Tab] Next part
+
+> この砲では抜けない
+< This gun can't pierce
+
+> [F] 強測距なら見える
+< [F] Hard scan sees through
+
+> 移動して射線を開く
+< Move for a clear shot
+
+> [D] 機体ごと右へ
+< [D] Turn right
+
+> [A] 機体ごと左へ
+< [A] Turn left
+
+> [T] 敵へ向ける
+< [T] Face enemy
+
+> 射線外 {0}°
+< Off axis {0}°
+
+> 任務は終わっている
+< The mission is over
+
+> 数値が正しくない
+< Not a valid number
+
+> 転倒中は撃てません
+< Cannot fire while down
+
+> 転倒中。先に起き上がる
+< You are down. Stand up first
+
+> 方位 {0} を指令
+< Heading set: {0}
+
+> 敵はいない
+< No enemy
+
+> 他に敵はいない
+< No other enemy
+
+> その部位は無い
+< No such part
+
+> 武器は 1-3
+< Weapons are 1-3
+
+> センサ {0}
+< Sensor {0}
+
+> 融合
+< Fusion
+
+> 測距
+< Lidar
+
+> 赤外
+< Infrared
+
+> センサの電源が切れている: bus c on
+< Sensors have no power: bus c on
+
+> 強測距 充電中 {0}秒
+< Hard scan charging {0}s
+
+> 強測距。6秒は精密、ただし見つかる
+< Hard scan. Precise for 6s, but you are visible
+
+> 強測距
+< Hard scan
+
+> 救難信号を出した
+< Rescue signal sent
+
+> これ以上は変えられない
+< That is the limit
+
+> 速度段 {0} を指令
+< Gear set: {0}
+
+> 灯火 点灯
+< Lights on
+
+> 灯火 消灯。足元は見えにくい
+< Lights off. Footing is harder to see
+
+> 放熱器 閉
+< Radiator closed
+
+> 浮いた電力を脚へ
+< Freed power to legs
+
+> 電力配分 標準
+< Power split: standard
+
+> 余力を脚へ回した
+< Sent spare power to the legs
+
+> バス{0} 投入
+< Bus {0} on
+
+> バス{0} 遮断
+< Bus {0} off
+
+> 系統を隔離
+< Isolated the system
+
+> 油圧{0}系 隔離。漏れ停止、脚力85%
+< Hydraulics {0} isolated. Leak stopped, leg 85%
+
+> 油圧{0}系 復帰
+< Hydraulics {0} restored
+
+> 既にその構え
+< Already in that stance
+
+> 踏ん張った
+< Braced
+
+> 踏ん張る
+< Brace
+
+> 構えを解く
+< Release the stance
+
+> 捨てられない
+< Cannot drop that
+
+> {0} を投棄した
+< Jettisoned: {0}
+
+> {0} 投棄  -{1}t  {2}
+< {0} dropped  -{1}t  {2}
+
+> 投棄 {0}
+< Jettison {0}
+
+> 近くに容器がありません
+< No core nearby
+
+> 止まってから膝をつく: [X]
+< Stop first, then kneel: [X]
+
+> 主機停止
+< Engine shut down
+
+> 止まってから抱える: [X]
+< Stop first, then pick up: [X]
+
+> 左腕が動かない。右腕で引き寄せた
+< Left arm is dead. Pulled it in with the right
+
+> 容器を確認。潮が満ちる前に戻れ
+< Core confirmed. Get back before high tide
+
+> 容器 1.8t 把持。{0}mを戻る
+< Core 1.8t held. {0}m to go back
+
+> 容器 把持
+< Core held
+
+> 倒れていない
+< You are not down
+
+> 手順が違う
+< Wrong step
+
+> 油圧が足りない {0}/{1} MPa。隔離を戻すか、昇圧を待つ
+< Pressure {0}/{1} MPa. Reopen a line, or wait
+
+> 起立。姿勢制御 復帰
+< Standing. Balance control restored
+
+> 容器はそばに落ちている。[K] で抱え直す
+< The core is beside you. [K] to pick it up
+
+> 篝、着艀を確認。よく連れて帰った
+< Kagari, barge contact confirmed. Well brought home
+
+> その武器は積んでいない
+< That weapon is not fitted
+
+> 火器バスが切れています: bus b on
+< Weapons bus is off: bus b on
+
+> 装填中 あと{0}秒
+< Loading, {0}s left
+
+> 左腕は使えません
+< Left arm is unusable
+
+> 発煙弾 展開。14秒間、双方の照準を遮る
+< Smoke out. Blocks both sides' aim for 14s
+
+> {0} 発射
+< {0} fired
+
+> 外れ
+< Miss
+
+> 機関砲 命中。敵の照準が乱れた
+< MG hit. Enemy aim disrupted
+
+> 命中 {0} 抜けない
+< Hit {0}, no penetration
+
+> 命中 効果なし
+< Hit, no effect
+
+> 命中 {0} 貫通{1}
+< Hit: {0}, pierced{1}
+
+> T{0} 行動停止
+< T{0} disabled
+
+> 転倒。支えられる足場がない
+< Down. No foothold could support you
+
+> 姿勢計 破損 残り{0}基
+< Gyro broken, {0} left
+
+> 艀に着いた。止まって膝をつけ
+< At the barge. Stop and kneel
+
+> 障害物に接触。離れる向きへ動かす
+< Touching an obstacle. Move away
+
+> 発煙で照準を外した
+< Broke their aim with smoke
+
+> 遮蔽に入った
+< Got behind cover
+
+> 熱を隠してやり過ごした
+< Hid the heat and slipped by
+
+> 灯火を消してやり過ごした
+< Went dark and slipped by
+
+> 至近弾。再装填 {0}秒、今のうちに動ける
+< Near miss. Reloading {0}s, move now
+
+> 残り時間
+< Time left
+
+> 回収報酬
+< Recovery fee
+
+> 期限内の加算
+< On-time bonus
+
+> {0} 投棄
+< {0} dropped
+
+> 脚部 被弾 x{0}
+< Leg hits x{0}
+
+> 転倒の外板 x{0}
+< Fall plating x{0}
+
+> WD-4 番犬
+< WD-4 Watchdog
+
+> 動力部
+< Power
+
+> 砲塔センサ
+< Sensor
+
+> 主砲基部
+< Gun mount
+
+> 右前膝
+< R knee
+
+> 左前膝
+< L knee
+
+> 。停止
+< . Stopped
+
+> 。目を潰した
+< . Blinded
+
+> 。もう撃てない
+< . It cannot fire
+
+> 。旋回と装填が遅くなる
+< . Turns and loads slower
+
+> 後進
+< Back
+
+> 微速
+< Slow
+
+> 巡航
+< Cruise
+
+> 速歩
+< Trot
+
+> 強行
+< Rush
+
+> 120mm砲 徹甲
+< 120mm AP
+
+> 反動 30kN·s
+< recoil 30kN·s
+
+> 120mm弾
+< 120mm rounds
+
+> 75mm砲 徹甲
+< 75mm AP
+
+> 反動 14kN·s
+< recoil 14kN·s
+
+> 75mm弾
+< 75mm rounds
+
+> 30mm機関砲
+< 30mm MG
+
+> 敵の照準を乱す
+< spoils aim
+
+> 30mm弾
+< 30mm rounds
+
+> 発煙弾
+< Smoke
+
+> 双方の目隠し
+< blinds both
+
+> 主砲
+< Main gun
+
+> 主砲が撃てない
+< No main gun
+
+> 機関砲が撃てない
+< No machine gun
+
+> 約80秒ぶんだけ残す
+< Keeps about 80s
+
+> 容器
+< Core
+
+> 回収報酬を失う
+< Lose the fee
+
+> 右腕 主砲
+< R arm gun
+
+> 120mm滑腔砲 2.6t
+< 120mm smooth 2.6t
+
+> 75mm砲 1.4t
+< 75mm gun 1.4t
+
+> 弾薬
+< Ammo
+
+> 7発 0.3t
+< 7 rds 0.3t
+
+> 14発 0.6t
+< 14 rds 0.6t
+
+> 28発 1.2t
+< 28 rds 1.2t
+
+> 肩
+< Shoulder
+
+> 空き
+< Empty
+
+> 発煙弾 0.7t
+< Smoke 0.7t
+
+> 測距強化 1.5t
+< Better scan 1.5t
+
+> 増加装甲
+< Armor
+
+> 脚部 1.8t
+< Legs 1.8t
+
+> 全身 3.6t
+< Full 3.6t
+
+> 満載 2.4t
+< Full 2.4t
+
+> A系にも漏れ。左脚の力が落ちていく
+< Sys A leaking too. Left leg is weakening
+
+> B系に漏れ。右脚の力が落ちていく
+< Sys B leaking. Right leg is weakening
+
+> 姿勢計1基 停止。先読みが粗くなる
+< One gyro lost. Foresight gets coarser
+
+> 突風が来る。14秒
+< Squall incoming. 14s
+
+> 後方に新しい反応。もう1機いる
+< New contact behind. One more
+
+> 容器がずれた。左へ傾く
+< Core shifted. Leaning left
+
+> 粉塵。測距の戻りが減る
+< Dust. Fewer scan returns
+
+> 右膝 貫通。シリンダ2本中1本喪失
+< Right knee pierced. 1 of 2 cylinders lost
+
+> B系 漏れ 1.8 L/s。隔離は iso b
+< Sys B leak 1.8 L/s. Isolate: iso b
+
+> 篝、右膝をやられたな。速歩から上は使うな
+< Kagari, your right knee is hit. Nothing above Cruise
+
+> 左腕 駆動部 停止。30mm 使用不可
+< Left arm drive out. 30mm unusable
+
+> 左膝 被弾。脚の力が落ちた
+< Left knee hit. Leg power down
+
+> 左脚 被弾。脚の力がさらに落ちた
+< Left leg hit. Power down further
+
+> 右脚 被弾。脚の力がさらに落ちた
+< Right leg hit. Power down further
+
+> 頭部 被弾。測距の欠落が増えた
+< Head hit. More gaps in the scan
+
+> 泥
+< mud
+
+> 瓦礫
+< rubble
+
+> 弱い床 23t
+< weak floor 23t
+
+> 灰浜第三埠頭
+< Haihama Pier 3
+
+> 霧の操車場
+< Foggy Rail Yard
+
+> 強風の高架
+< Windy Viaduct
+
+> 封鎖線
+< Blockade
+
+> 資材置き場
+< Materials Yard
+
+> 貨物上屋
+< Freight shed
+
+> 信号扱所
+< Signal box
+
+> 貨車 遮蔽可
+< Wagons, cover
+
+> 主塔
+< Main tower
+
+> 放置車両
+< Abandoned car
+
+> 倉庫
+< Shed
+
+> 車止め
+< Barrier
+
+> 潮が早い。急ぎたいが、膝がもたない
+< The tide is fast. The knee won't take a rush
+
+> 時間はある。見つかれば、必ず撃たれる
+< There is time. But if seen, you will be shot
+
+> 床は23tまで。敵はいない。重さと風が敵だ
+< The deck holds 23t. No enemies but weight and wind
+
+> 封鎖線の突破
+< Break the Blockade
+
+> 番犬が道を塞ぐ。見通しがよく、隠れきれない
+< A Watchdog blocks the way. Too open to stay hidden
+
+> 灰浜第三埠頭 全行程
+< Haihama Pier 3, full run
+
+> 容器を取りに行き、歩いて帰る。帰り道で追ってくる
+< Fetch the core and walk home. You will be chased
+
+> 敵は撃ってこない。落ち着いてやれ
+< The enemy will not fire. Take your time
+
+> 灰浜の三本
+< Haihama Three
+
+> 右膝 シリンダ交換
+< R knee: new cylinder
+
+> 右膝 応急処置
+< R knee: quick fix
+
+> 左膝 シリンダ交換
+< L knee: new cylinder
+
+> 左膝 応急処置
+< L knee: quick fix
+
+> A系 配管
+< Sys A piping
+
+> B系 配管
+< Sys B piping
+
+> 頭部センサ
+< Head sensor
+
+> 姿勢計 1基
+< One gyro
+
+> 左腕 駆動部
+< L arm drive
+
+> 主砲 再装着
+< Refit main gun
+
+> 30mm機関砲 再装着
+< Refit 30mm MG
+
+> 訓練用に右膝を弱くした。速歩から上は危ない
+< Right knee weakened for training. Trot and up is risky
+
+> 横から押して倒した。起こしてみろ
+< Pushed you over from the side. Now get up
+
+> 倉庫A
+< Shed A
+
+> 倉庫B
+< Shed B
+
+> 倉庫C 高29m
+< Shed C 29m high
+
+> 岸壁クレーン1
+< Quay crane 1
+
+> 岸壁クレーン2
+< Quay crane 2
+
+> コンテナ4段 遮蔽可
+< Containers x4, cover
+
+> 管理棟
+< Office
+
+> 塔
+< Tower

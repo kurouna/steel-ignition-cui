@@ -1,0 +1,10 @@
+[package]
+name = "si-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "文字画面のための描画エンジン。点群・線・文字セル・差分出力"
+
+[dependencies]
+unicode-width = "0.2"

@@ -1,0 +1,10 @@
+[package]
+name = "si-game"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "STEEL IGNITION の規則。任務・敵・契約・得点・記録。端末にも実時計にも表示言語にも依存しない"
+
+[dependencies]
+si-sim = { path = "../si-sim" }

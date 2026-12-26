@@ -1,0 +1,6 @@
+/target
+*.save
+*.log
+__pycache__/
+/frames.bin
+/*.mp4
