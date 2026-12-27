@@ -1,9 +1,9 @@
-//! 1本を、種と操作の列だけで持ち運ぶ符号。同じ版なら、受け取った側でも同じ結果になる。
+//! 1本を、種と操作の列だけで持ち運ぶコード。同じ版なら、受け取った側でも同じ結果になる。
 //!
 //! 結果の指紋も入れてあり、なぞった後に照らし合わせる。得点の数字だけを書き換えても、そこで分かる。
 use crate::{action::*, bot::Tape, mech::Side, random, run::Run, score, tables::*};
 
-/// 符号の始まり。結果カードや文章に混じっていても、ここから拾う
+/// コードの始まり。結果カードや文章に混じっていても、ここから拾う
 pub const HEAD: &str = "SI1.";
 /// 受け取る長さの上限。これより長い物は読まずに断る
 pub const MAX: usize = 60_000;
@@ -24,6 +24,34 @@ pub struct Replay {
     pub home: bool,
     pub points: i32,
     pub clock: f64,
+}
+
+/// 途中で止めた1本の栞。終わりまでの操作の代わりに、止めた所までを持つ。計時と区間は数え直せないので添える
+#[derive(Clone, Debug, PartialEq)]
+pub struct Parked {
+    /// 単発は任務の鍵、契約の1本は契約の鍵
+    pub key: String,
+    /// 今日の任務なら、その日付
+    pub day: Option<String>,
+    pub splits: [Option<f64>; 3],
+    pub run: Replay,
+}
+impl Parked {
+    /// 遊んでいる途中の1本から作る。終わった物と、練習は None
+    pub fn of(key: &str, day: Option<String>, r: &Run, kit: Option<Kit>, seed: u64, tape: &Tape, ticks: u64) -> Option<Parked> {
+        (!r.over() && !r.calm && named(&r.m.id)).then(|| Parked { key: key.into(), day, splits: r.splits, run: Replay { id: r.m.id.to_string(), kit, seed, tape: tape.clone(), ticks, print: r.fingerprint(), home: false, points: 0, clock: r.clock } })
+    }
+    pub fn text(&self) -> String {
+        let s = self.splits.map(|s| s.map_or("-".to_string(), |v| format!("{v:.2}")));
+        format!("{},{},{},{},{},{}", self.key, self.day.as_deref().unwrap_or("-"), s[0], s[1], s[2], self.run.code())
+    }
+    pub fn parse(s: &str) -> Option<Parked> {
+        let f: Vec<&str> = s.split(',').collect();
+        let [key, day, a, b, c, code] = f[..] else { return None };
+        let at = |s: &str| if s == "-" { Some(None) } else { s.parse::<f64>().ok().filter(|v| v.is_finite() && *v >= 0.0).map(Some) };
+        let run = Replay::parse(code).ok()?;
+        (key == run.id || CONTRACTS.iter().any(|c| c.id == key)).then_some(Parked { key: key.into(), day: (day != "-").then(|| day.into()), splits: [at(a)?, at(b)?, at(c)?], run })
+    }
 }
 
 /// 持ち運べる任務。契約の1本は損傷を持ち越すので、含めない
@@ -131,9 +159,9 @@ fn read(r: &mut In) -> Option<Action> {
     })
 }
 
-pub const NONE: &str = "リプレイの符号が見つからない";
-pub const TORN: &str = "符号が途中で切れているか、書き換わっている";
-pub const OTHER: &str = "別の版のゲームの符号。この版では再生できない";
+pub const NONE: &str = "リプレイコードが見つからない";
+pub const TORN: &str = "コードが途中で切れているか、書き換わっている";
+pub const OTHER: &str = "別のバージョンのコード。このバージョンでは再生できない";
 
 impl Replay {
     /// 終わった1本から作る。持ち運べない任務なら None
@@ -158,7 +186,7 @@ impl Replay {
         o.b.extend(s.to_le_bytes());
         format!("{HEAD}{}", armor(&o.b))
     }
-    /// 文章の中から符号を探して読む。おかしければ、理由を返す
+    /// 文章の中からコードを探して読む。おかしければ、理由を返す
     pub fn parse(text: &str) -> Result<Replay, &'static str> {
         let i = text.find(HEAD).ok_or(NONE)? + HEAD.len();
         let s = &text[i..];

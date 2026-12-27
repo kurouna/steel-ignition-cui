@@ -20,21 +20,21 @@ fn text(a: &App, i: Item) -> (String, String) {
     let t = |a: &str, b: &str| (tr(a).to_string(), tr(b).to_string());
     match i {
         Item::Training => t("操作訓練", "約3分で、歩く・撃つ・起きるを覚える"),
-        Item::Ride => (tr("フリーライド").into(), t!("◀ {0} ▶  敵も期限も無い練習", (if a.hurt { "傷んだ機体と容器" } else { "新品の機体" }))),
+        Item::Ride => (tr("フリーライド").into(), t!("◀ {0} ▶  敵も期限も無い練習", (if a.hurt { "傷んだ機体と荷物" } else { "新品の機体" }))),
         Item::Setup => (tr("設定").into(), t!("音 {0}   次の一手 {1}", onoff(!a.profile.mute), onoff(!a.profile.quiet))),
-        Item::Contract(k) => (t!("契約 {0}", CONTRACTS[k].name), match &a.profile.ongoing { Some(c) if c.over() => tr("契約の結果を見る").into(), Some(c) => t!("続きから。{0}本目 / 全{1}本", (c.legs.len() + 1).min(c.def.legs.len()), c.def.legs.len()), None => t!("帰路{0}本。直す場所を選んで続ける", CONTRACTS[k].legs.len()) }),
-        Item::Full => t("全行程 灰浜第三埠頭", "整備から始めて、容器を持ち帰る"),
-        Item::Solo(k) => (t!("帰路 {0}", MISSIONS[k].name), tr(MISSIONS[k].hint).into()),
+        Item::Contract(k) => (t!("契約 {0}", CONTRACTS[k].name), match &a.profile.ongoing { Some(c) if c.over() => tr("契約の結果を見る").into(), Some(c) => t!("続きから。{0}本目 / 全{1}本", (c.legs.len() + 1).min(c.def.legs.len()), c.def.legs.len()), None => t!("帰り道{0}本。直す場所を選んで続ける", CONTRACTS[k].legs.len()) }),
+        Item::Full => t("往復 灰浜第三埠頭", "整備から始めて、荷物を持ち帰る"),
+        Item::Solo(k) => (t!("帰り道 {0}", MISSIONS[k].name), tr(MISSIONS[k].hint).into()),
         Item::Random => (tr("ランダム任務").into(), t!("◀ #{0} ▶  番号ごとに条件が変わる", format!("{:05}", a.seed))),
         Item::Daily => (tr("今日の任務").into(), t!("{0} #{1}  世界中で同じ1本", date(a.day), format!("{:05}", daily(a.day)))),
-        Item::Replay => t("リプレイを見る", "もらった符号を貼ると、同じ1本が再生される"),
+        Item::Replay => t("リプレイを見る", "もらったコードを貼ると、同じ1本が再生される"),
         Item::Fall => t("転倒の例を見る", "なぜ倒れ、どうすれば防げたか"),
         Item::Home => t("帰還の例を見る", "帰り着いた記録とスコア"),
         Item::Quit => (tr("終了").into(), String::new()),
     }
 }
-/// 記録の鍵。記録を残さない項目は None
-fn code(a: &App, i: Item) -> Option<String> { match i { Item::Full => Some(FULL.id.to_string()), Item::Solo(k) => Some(MISSIONS[k].id.to_string()), Item::Random => Some(format!("#{:05}", a.seed)), Item::Daily => Some(format!("#{:05}", daily(a.day))), _ => None } }
+/// 途中で止めた続きがあれば、その計時
+fn half(a: &App, i: Item) -> Option<f64> { let k = match i { Item::Contract(k) if a.profile.ongoing.as_ref().is_some_and(|c| c.out) => CONTRACTS[k].id.to_string(), i => a.code(i)? }; a.profile.parked(&k).map(|p| p.run.clock) }
 
 pub fn draw(cv: &mut Canvas, a: &App) {
     let (w, h) = (cv.w as i32, cv.h as i32);
@@ -59,10 +59,12 @@ pub fn draw(cv: &mut Canvas, a: &App) {
     for (i, it) in items.iter().enumerate() {
         let yy = y + 1 + i as i32 * step;
         let on = i == a.menu;
-        let (n, s) = text(a, *it);
+        let (n, mut s) = text(a, *it);
+        let half = half(a, *it);
+        if let Some(t) = half { s = t!("続きから再開   TIME {0}", lap(t)); }
         cv.put(x + 3, yy, &t!("{0} {1} ", (if on { "▶" } else { " " }), n), if on { BG } else { TEXT }, if on { Some(GREEN) } else { None });
         // 右端に自己最高を並べる
-        let best: Option<(String, Rgb)> = match (it, code(a, *it)) {
+        let best: Option<(String, Rgb)> = match (it, a.code(*it)) {
             (Item::Contract(k), _) => Some(match a.profile.tours.iter().find(|t| t.id == CONTRACTS[*k].id) {
                 Some(t) => (format!("{} {}            ", rank(t.points, &CONTRACTS[*k].ranks), num(t.points)), if on { CMD } else { GREEN }),
                 None => (t!("目安 {0}  -:--.--  ", num(CONTRACTS[*k].ranks[2])), FRAME),
@@ -73,14 +75,14 @@ pub fn draw(cv: &mut Canvas, a: &App) {
             }),
             _ => None,
         };
-        cv.put(x + 32, yy, &clip(&s, if best.is_some() { 48 } else { 68 }), if on { TEXT } else { DIM }, None);
+        cv.put(x + 32, yy, &clip(&s, if best.is_some() { 48 } else { 68 }), if half.is_some() { CMD } else if on { TEXT } else { DIM }, None);
         if let Some((s, c)) = best { right(cv, x + bw - 2, yy, &s, c); }
     }
     // 選んでいる行の詳細
     let y = y + mh;
     cv.panel(x, y, bw, 7, "RECORD", CMD);
     let it = a.item();
-    match (it, code(a, it)) {
+    match (it, a.code(it)) {
         (_, Some(c)) => record(cv, a, it, &c, x, y),
         (Item::Contract(k), _) => {
             let d = &CONTRACTS[k];
@@ -124,10 +126,10 @@ fn def(id: &str) -> &'static ContractDef { CONTRACTS.iter().find(|c| c.id == id)
 /// 任務1つの条件と、自分の記録の内訳
 fn record(cv: &mut Canvas, a: &App, it: Item, id: &str, x: i32, y: i32) {
     if it == Item::Random { cv.put(x + 3, y + 1, "[←][→] 番号を変える   [R] 引き直す   番号を伝えれば、相手も同じ任務になる", DIM, None); }
-    else if it == Item::Daily { cv.put(x + 3, y + 1, "日付は協定世界時で変わる。何度でも挑める。終わった後の [C] で、操作ごと共有できる", DIM, None); }
+    else if it == Item::Daily { cv.put(x + 3, y + 1, "日付は世界標準時(UTC)で変わる。何度でも挑める。終わった後の [C] で、操作ごと共有できる", DIM, None); }
     else {
         let m = if let Item::Solo(k) = it { &MISSIONS[k] } else { &FULL };
-        cv.put(x + 3, y + 1, &t!("期限 {0}   距離 {1}m   敵 {2}   突風 {3}m/s²   発煙弾 {4}", (clock(m.limit)), format!("{:.0}", m.dist), m.foes.len(), format!("{:.2}", m.gust), m.smoke), TEXT, None);
+        cv.put(x + 3, y + 1, &t!("期限 {0}   距離 {1}m   敵 {2}   突風 {3}m/s²   スモーク弾 {4}", (clock(m.limit)), format!("{:.0}", m.dist), m.foes.len(), format!("{:.2}", m.gust), m.smoke), TEXT, None);
     }
     if let Some(r) = a.profile.score(id) {
         // 内訳。最も取りこぼした所だけ明るくする
@@ -145,5 +147,5 @@ fn record(cv: &mut Canvas, a: &App, it: Item, id: &str, x: i32, y: i32) {
         cv.put(x + 3 + i as i32 * 30, y + 4, s, DIM, None);
         cv.put(x + 18 + i as i32 * 30, y + 4, &r, CMD, None);
     }
-    cv.put(x + 3, y + 5, "◆ 完全帰還 = 荷物あり・転倒なし・投棄なし", DIM, None);
+    cv.put(x + 3, y + 5, "◆ 完全帰還 = 荷物あり・転倒なし・捨てた物なし", DIM, None);
 }

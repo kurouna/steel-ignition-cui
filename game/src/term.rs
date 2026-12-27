@@ -53,7 +53,7 @@ pub fn play(replay: Option<Replay>) -> std::io::Result<()> {
     let mut a = App::new(Box::new(FileStore::new(path())), || Box::new(oracle::Thread::new()));
     a.pick_language();
     // ランダム任務は毎回違う番号から。全員同じなのは「今日の任務」
-    a.seed = daily(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as u32));
+    a.deal(daily(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as u32)));
     a.day = today();
     if let Some(p) = replay { a.watch(p); }
     let mut voice = Voice::new();

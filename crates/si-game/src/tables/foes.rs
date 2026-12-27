@@ -17,7 +17,7 @@ pub static FOES: &[FoeDef] = &[FoeDef {
     id: "watchdog", name: "WD-4 番犬", speed: [1.8, 0.7, 0.0], hit: 9_000.0, random: true,
     parts: &[
         PartDef { name: "動力部", at: [0.0, -0.2], r: 0.75, role: Role::Core, thick: true },
-        PartDef { name: "砲塔センサ", at: [0.1, 1.7], r: 0.40, role: Role::Eye, thick: false },
+        PartDef { name: "砲塔センサー", at: [0.1, 1.7], r: 0.40, role: Role::Eye, thick: false },
         PartDef { name: "主砲基部", at: [0.0, 0.9], r: 0.50, role: Role::Gun, thick: true },
         PartDef { name: "右前膝", at: [1.9, -1.5], r: 0.45, role: Role::Leg, thick: false },
         PartDef { name: "左前膝", at: [-1.9, -1.5], r: 0.45, role: Role::Leg, thick: false },

@@ -1,4 +1,4 @@
-//! 機体。平衡・設備・損傷・積荷をまとめて持つ。
+//! 機体。バランス・設備・損傷・積荷をまとめて持つ。
 use crate::tables::*;
 use si_sim::{balance::*, plant::*};
 
@@ -7,7 +7,7 @@ pub enum Side { L, R }
 impl Side { pub fn ix(self) -> usize { self as usize } }
 
 pub const GYROS: u32 = 3;
-/// 回収する容器 [t]
+/// 回収する荷物 [t]
 pub const CARGO_T: f64 = 1.8;
 /// 燃料を捨てても残す量 [t]
 pub const FUEL_KEEP: f64 = 0.2;
@@ -22,7 +22,7 @@ pub struct Wear {
     /// A系(左脚と腕), B系(右脚と腰) の漏れ [L/s]
     pub leak: [f64; 2],
     pub gyro: u32,
-    /// 測距が戻らない割合
+    /// スキャンが戻らない割合
     pub noise: f64,
     pub arm_l: bool,
     /// 主砲, 機関砲
@@ -30,7 +30,7 @@ pub struct Wear {
 }
 impl Wear {
     pub const NEW: Wear = Wear { knee: [1.0; 2], leak: [0.0; 2], gyro: GYROS, noise: 0.0, arm_l: true, arms: [true; 2] };
-    /// 右膝をやられ、B系が漏れている。多くの帰路はここから始まる
+    /// 右膝をやられ、B系が漏れている。多くの帰り道はここから始まる
     pub const HURT: Wear = Wear { knee: [1.0, 0.72], leak: [0.0, 1.8], noise: 0.10, ..Wear::NEW };
 }
 impl Default for Wear { fn default() -> Wear { Wear::NEW } }
@@ -42,16 +42,16 @@ pub struct Mech {
     pub plant: Plant,
     pub wear: Wear,
     pub carry: bool,
-    /// 容器がずれた量 [m]
+    /// 荷物がずれた量 [m]
     pub slip: f64,
     /// 捨てられない部分の重さ [t]
     pub dry: f64,
     /// 主砲の種類(tables::GUNS)
     pub gun: usize,
     pub armor: usize,
-    /// 測距強化。散布がこの倍率になる
+    /// スキャン強化。散布がこの倍率になる
     pub optics: f64,
-    /// 主砲, 機関砲, 発煙弾
+    /// 主砲, 機関砲, スモーク弾
     pub ammo: [u32; 3],
     /// 歩行の調整(tables::TUNES)
     pub tune: usize,
@@ -64,7 +64,7 @@ impl Mech {
         m
     }
     pub fn down(&self) -> bool { self.st.mode == Mode::Down }
-    /// 損傷を設備へ、積荷を平衡計算へ渡す。損傷か積荷を変えたら必ず呼ぶ
+    /// 損傷を設備へ、積荷をバランス計算へ渡す。損傷か積荷を変えたら必ず呼ぶ
     pub fn settle(&mut self) {
         self.plant.leak = self.wear.leak;
         self.env.load = self.weight() / 24.0;
@@ -94,7 +94,7 @@ impl Mech {
     }
     /// 起立に使える油圧 [MPa]。生きている系のうち高い方
     pub fn lift(&self) -> f64 { self.plant.press[0].max(self.plant.press[1]) }
-    /// 起き上がれる見込みがあるか。隔離は戻せるので、油量と漏れで判断する
+    /// 起き上がれる見込みがあるか。遮断は戻せるので、油量と漏れで判断する
     pub fn can_rise(&self) -> bool { self.wear.gyro > 0 && (0..2).any(|k| self.plant.ceiling(k) > LIFT) }
 }
 /// 強い脚から弱い脚へ回した力のうち、届く割合

@@ -1,6 +1,6 @@
-//! 二足機の平衡。線形倒立振子 + 捕捉点(DCM)による着地点計画。
+//! 二足機のバランス。線形倒立振子 + バランス点(DCM)による着地点計画。
 //!
-//! x¨ = ω²(x − p) + a_ext,  ω = √(g/z),  捕捉点 ξ = x + v/ω
+//! x¨ = ω²(x − p) + a_ext,  ω = √(g/z),  バランス点 ξ = x + v/ω
 //!
 //! 転倒の台本は無い。脚が届く範囲に次の足を置けなくなった時に倒れる。
 use crate::{exact, Rng};
@@ -14,9 +14,9 @@ pub fn len(a: V2) -> f64 { exact::hypot(a[0], a[1]) }
 pub const MASS: f64 = 24_000.0;
 /// 足幅がこの差まで戻れば、歩き出せる [m]
 pub const CLOSE: f64 = 0.35;
-/// 捕捉点が両足の中央からこれより離れている間は、広げた足を閉じない [m]
+/// バランス点が両足の中央からこれより離れている間は、広げた足を閉じない [m]
 pub const SWAY: f64 = 0.9;
-/// 脚の逃し弁が開き始める力積と、開き切る力積 [N·s]。機関砲や被弾では開かない
+/// 脚の安全弁が開き始める力積と、開き切る力積 [N·s]。機関砲や被弾では開かない
 pub const RELIEF: (f64, f64) = (9_000.0, 30_000.0);
 /// 開き切った時に、次の一歩が止まる時間 [s]
 pub const STALL: f64 = 0.55;
@@ -108,6 +108,13 @@ pub struct State {
     pub stall: f64,
 }
 
+/// 足裏を囲む多角形。先読みが1歩ごとに作るので、場所を毎回借りずに済む形で持つ
+#[derive(Clone, Copy, Default)]
+pub struct Hull { at: [V2; 16], n: usize }
+impl Hull { fn push(&mut self, p: V2) { self.at[self.n] = p; self.n += 1; } }
+impl std::ops::Deref for Hull { type Target = [V2]; fn deref(&self) -> &[V2] { &self.at[..self.n] } }
+impl std::ops::DerefMut for Hull { fn deref_mut(&mut self) -> &mut [V2] { &mut self.at[..self.n] } }
+
 /// 一歩の時間。速いほど短い
 pub fn step_time(v: f64) -> f64 { (0.72 - 0.045 * v.abs()).clamp(0.42, 0.72) }
 
@@ -140,30 +147,31 @@ impl State {
         [HIP + 0.55 * s.abs(), 1.70 * c * if s < 0.0 { -1.0 } else { 1.0 }]
     }
     /// 両足の足裏を囲む凸多角形(両足の中心から。機体座標、反時計回り)
-    fn hull_of(right: V2, env: &Env) -> Vec<V2> {
-        let mut q: Vec<V2> = vec![];
+    fn hull_of(right: V2, env: &Env) -> Hull {
+        let mut q = Hull::default();
         for (k, s) in [(0, -1.0), (1, 1.0)] {
             let f = env.foot(k);
             for (i, j) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] { q.push([right[0] * s + f[0] * i, right[1] * s + f[1] * j]); }
         }
         q.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
-        let half = |it: &mut dyn Iterator<Item = V2>| {
-            let mut h: Vec<V2> = vec![];
+        let mut h = Hull::default();
+        // 下側を左から、上側を右から囲む。from は、いま囲んでいる側の始まり
+        let mut half = |it: &mut dyn Iterator<Item = V2>| {
+            let from = h.n;
             for p in it {
-                while h.len() > 1 { let (a, b) = (h[h.len() - 2], h[h.len() - 1]); if (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) <= 1e-9 { h.pop(); } else { break; } }
+                while h.n > from + 1 { let (a, b) = (h[h.n - 2], h[h.n - 1]); if (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) <= 1e-9 { h.n -= 1; } else { break; } }
                 h.push(p);
             }
-            h.pop();
-            h
+            h.n -= 1;
         };
-        let mut h = half(&mut q.iter().copied());
-        h.extend(half(&mut q.iter().rev().copied()));
+        half(&mut q.iter().copied());
+        half(&mut q.iter().rev().copied());
         h
     }
     /// いまの支持多角形(両足の中心から。機体座標)
-    pub fn hull(&self, env: &Env) -> Vec<V2> { Self::hull_of(self.body(mul(sub(self.feet[1], self.feet[0]), 0.5)), env) }
+    pub fn hull(&self, env: &Env) -> Hull { Self::hull_of(self.body(mul(sub(self.feet[1], self.feet[0]), 0.5)), env) }
     /// 射線 aim で踏ん張った場合の支持多角形
-    pub fn hull_braced(&self, aim: f64, env: &Env) -> Vec<V2> { Self::hull_of(Self::split_for(aim - self.yaw), env) }
+    pub fn hull_braced(&self, aim: f64, env: &Env) -> Hull { Self::hull_of(Self::split_for(aim - self.yaw), env) }
     /// 多角形の縁までの距離。内側が正
     fn inside(h: &[V2], p: V2) -> f64 {
         (0..h.len()).map(|i| { let (a, b) = (h[i], h[(i + 1) % h.len()]); let e = sub(b, a); (e[0] * (p[1] - a[1]) - e[1] * (p[0] - a[0])) / len(e) }).fold(f64::MAX, f64::min)
@@ -185,7 +193,7 @@ impl State {
         let a = (exact::atan2(w[0], w[1]) - exact::atan2(h[0], h[1])).abs();
         a.min(std::f64::consts::PI - a)
     }
-    /// 着地直後の捕捉点の、支持足からの望ましいずれ(機体座標)
+    /// 着地直後のバランス点の、支持足からの望ましいずれ(機体座標)
     fn offset(&self, stance: usize, v: f64, t: f64) -> V2 {
         let e = exact::exp(self.w * t);
         let side = if stance == 0 { 1.0 } else { -1.0 };
@@ -226,7 +234,7 @@ impl State {
         if len(d) > far { f = add(from, mul(d, far / len(d))); }
         (want, f, c)
     }
-    /// 平衡の余裕 [m]。負なら、いまの足場では受け止めきれない
+    /// バランスの余裕 [m]。負なら、いまの足場では受け止めきれない
     pub fn margin(&self, env: &Env) -> f64 {
         match self.mode {
             Mode::Down => -1.0,

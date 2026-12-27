@@ -65,14 +65,14 @@ fn title_and_overlays(c: &mut Check) {
     for s in ["結果カードをコピーした。SNSやチャットに貼れます", "コピーできなかった", "修理予算が足りない"] { a.tell(s); c.look(&a, "通知"); }
     c.one(&a, "狭い画面", (170, 40));
 }
-/// 共有まわり: 符号を貼る欄・再生中・見終わった後
+/// 共有まわり: コードを貼る欄・再生中・見終わった後
 fn sharing(c: &mut Check) {
     let mut a = fresh();
     a.choose(Item::Replay);
-    c.look(&a, "符号 空");
-    c.press(&mut a, "x\n", "符号 断り");
+    c.look(&a, "コード 空");
+    c.press(&mut a, "x\n", "コード 断り");
     a.paste = "結果🟩 SI1.".to_string() + &"Ab_9".repeat(300);
-    for e in [None, Some(si_game::replay::NONE), Some(si_game::replay::TORN), Some(si_game::replay::OTHER)] { a.trouble = e; c.look(&a, "符号"); }
+    for e in [None, Some(si_game::replay::NONE), Some(si_game::replay::TORN), Some(si_game::replay::OTHER)] { a.trouble = e; c.look(&a, "コード"); }
     let mut s = solo(0);
     let _ = s.play.as_mut().unwrap().act(Action::Abandon);
     s.scene = Scene::Review { peek: false };
@@ -120,11 +120,11 @@ fn preparation(c: &mut Check) {
     for _ in 0..8 { wait(&mut a, 1.0); c.press(&mut a, "\n", "起動"); }
     c.look(&a, "起動 済");
     c.press(&mut a, "\n\n.", "出撃");
-    // 容器を取る前と後
+    // 荷物を取る前と後
     let r = run(&mut a);
     let p = r.cargo_at.unwrap();
     r.mech.st = si_sim::balance::State::new([p[0], p[1] - 3.0], 0.0);
-    c.press(&mut a, ".k.", "容器");
+    c.press(&mut a, ".k.", "荷物");
 }
 fn lessons(c: &mut Check) {
     let mut a = fresh();
@@ -146,10 +146,10 @@ fn cockpit_keys(c: &mut Check) {
 fn warnings(c: &mut Check) {
     type Set = fn(&mut si_game::Run);
     let sets: [(&str, usize, Set); 13] = [
-        ("燃料切れ", 0, |r| r.mech.plant.fuel = 0.0), ("蓄電残少", 0, |r| r.mech.plant.battery = 3.0), ("着艀", 0, |r| { r.mech.st = si_sim::balance::State::new([0.0; 2], 0.0); r.gear = STOP; }),
+        ("燃料切れ", 0, |r| r.mech.plant.fuel = 0.0), ("バッテリー残少", 0, |r| r.mech.plant.battery = 3.0), ("着回収船", 0, |r| { r.mech.st = si_sim::balance::State::new([0.0; 2], 0.0); r.gear = STOP; }),
         ("膝過熱", 0, |r| { r.mech.plant.leak = [0.0; 2]; r.mech.plant.knee = [140.0, 171.0]; }), ("床の限界", 2, |_| ()),
-        ("狙われる", 0, |r| for f in &mut r.foes { f.track = 1.0; f.fire_at = r.t + 2.0; }), ("姿勢計喪失", 0, |r| { r.mech.wear.gyro = 2; r.mech.settle(); }),
-        ("センサ母線切", 0, |r| { r.mech.plant.bus = [true, false, false, false]; r.mech.plant.lights = false; }), ("満身創痍", 0, |r| { r.mech.wear = si_game::mech::Wear { knee: [0.42, 0.42], leak: [0.5, 0.5], gyro: 1, noise: 0.4, arm_l: false, arms: [false; 2] }; r.mech.settle(); }),
+        ("狙われる", 0, |r| for f in &mut r.foes { f.track = 1.0; f.fire_at = r.t + 2.0; }), ("ジャイロ喪失", 0, |r| { r.mech.wear.gyro = 2; r.mech.settle(); }),
+        ("センサー母線切", 0, |r| { r.mech.plant.bus = [true, false, false, false]; r.mech.plant.lights = false; }), ("満身創痍", 0, |r| { r.mech.wear = si_game::mech::Wear { knee: [0.42, 0.42], leak: [0.5, 0.5], gyro: 1, noise: 0.4, arm_l: false, arms: [false; 2] }; r.mech.settle(); }),
         ("超過", 0, |r| r.left = 0.1), ("敵なし", 0, |r| r.foes.clear()), ("敵停止", 0, |r| for f in &mut r.foes { f.down = true; f.broken = (1 << f.def.parts.len()) - 1; }), ("弾切れ", 0, |r| r.mech.ammo = [0; 3])];
     for (n, k, f) in sets { let mut a = solo(k); f(run(&mut a)); wait(&mut a, 0.3); c.pages(&mut a, n); }
     for q in [0.05, 0.6] {
@@ -251,14 +251,14 @@ fn help_lists_every_key() {
     let t = cv.to_text();
     for r in keys::DRIVE.iter().chain(keys::DOWN) { assert!(t.contains(r.help) && t.contains(r.keys), "{}", r.help); }
 }
-/// 露見の表示は、内訳の合計と食い違わない。値の隣にしきい値が付く
+/// 発見度の表示は、内訳の合計と食い違わない。値の隣にしきい値が付く
 #[test]
 fn exposure_adds_up() {
     for (k, lim) in [(0, 50), (1, 30), (3, 8)] {
         let mut cv = Canvas::new(280, 72);
         draw(&mut cv, &solo(k));
         let t = cv.to_text();
-        let l = t.lines().find_map(|l| l.split_once("露見 ")).unwrap().1.split_once(')').unwrap().0;
+        let l = t.lines().find_map(|l| l.split_once("発見度 ")).unwrap().1.split_once(')').unwrap().0;
         let n: Vec<i32> = l.split(|c: char| !c.is_ascii_digit()).filter_map(|s| s.parse().ok()).collect();
         assert_eq!((n.len(), n[1], n[0]), (7, lim, n[2..].iter().sum()), "{l}");
     }
@@ -308,7 +308,7 @@ fn the_warning_and_the_next_move_do_not_repeat() {
     fn risky(a: &mut App) { for f in a.play.as_mut().unwrap().ahead.fans.iter_mut().flatten() { *f = Fan { falls: (f.n as f64 * 0.58).round() as usize, ..f.clone() }; } }
     let sets: [(usize, Set, &str, &str); 5] = [
         (0, |a| { run(a).gear = 4; risky(a); }, "[S]", "このままでは転倒 58%"), (0, |a| { run(a).gear = STOP; risky(a); }, "[B]", "このままでは転倒 58%"),
-        (0, |_| (), "[I]", "漏れ 空まで"), (2, |_| (), "[J]", "床の限界 23t"), (0, |a| run(a).home = true, "[X]", "艀に着いた")];
+        (0, |_| (), "[I]", "漏れ 空まで"), (2, |_| (), "[J]", "床の限界 23t"), (0, |a| run(a).home = true, "[X]", "回収船に着いた")];
     for (k, f, key, what) in sets {
         for quiet in [false, true] {
             let mut a = solo(k);

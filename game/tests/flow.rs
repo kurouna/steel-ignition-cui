@@ -47,10 +47,12 @@ fn a_win_is_recorded_once() {
     autopilot(&mut a, 0);
     let p = a.play.as_ref().unwrap();
     assert!(p.run.won() && p.fresh.score && p.fresh.time);
-    assert_eq!(s.0.borrow().0, 1);
+    // 途中の控えも書くので、回数は終わった時から数える
+    let n = s.0.borrow().0;
+    assert!(s.0.borrow().1.parked.is_empty());
     let best = s.0.borrow().1.score("MSN01").unwrap().points;
     for _ in 0..30 { a.update(0.1); }
-    assert_eq!(s.0.borrow().0, 1, "1本につき1回");
+    assert_eq!(s.0.borrow().0, n, "1本につき1回");
     a.press(Enter);
     assert!(matches!(a.scene, Scene::Title) && a.profile.score("MSN01").unwrap().points == best);
     pick(&mut a, Item::Solo(0));
@@ -105,10 +107,10 @@ fn a_contract_runs_to_its_end() {
     a.press(Enter);
     assert!(matches!(a.scene, Scene::Title) && a.profile.ongoing.is_none());
 }
-/// 契約の合間にタイトルへ戻っても、続きから始まる。出撃の途中で抜けても、点を失うだけで続けられる
+/// 契約の合間にタイトルへ戻っても、続きから始まる。出撃の途中で抜けても、点を失わずに同じ所から続く
 #[test]
 fn a_contract_survives_a_visit_to_the_title() {
-    let (mut a, _) = new();
+    let (mut a, s) = new();
     pick(&mut a, Item::Contract(0));
     leg(&mut a);
     autopilot(&mut a, 0);
@@ -124,6 +126,13 @@ fn a_contract_survives_a_visit_to_the_title() {
     pick(&mut a, Item::Contract(0));
     leg(&mut a); wait(&mut a, 3.0); a.press(Esc); a.press(Char('m'));
     let c = a.profile.ongoing.as_ref().unwrap();
+    assert_eq!((c.points(), c.wear, c.legs.len()), (p, w, 1));
+    // 続きの控えが失われていた時だけ、出撃前へ戻る代わりに点を引く
+    a.profile.parked.clear();
+    s.0.borrow_mut().1.parked.clear();
+    a.menu = menu().iter().position(|x| *x == Item::Contract(0)).unwrap(); a.press(Enter);
+    let c = a.profile.ongoing.as_ref().unwrap();
+    assert!(matches!(a.scene, Scene::Shop(_)));
     assert_eq!((c.points(), c.wear, c.legs.len()), (p - si_game::contract::BREAK, w, 1));
 }
 /// 停止・操作一覧・日本語入力・焦点外れの間は、時間が止まる
@@ -142,7 +151,7 @@ fn time_stops_when_it_should() {
     a.blur();
     let t = clock(&a); wait(&mut a, 1.0); assert_eq!(clock(&a), t);
     a.press(Esc);
-    // 命令を打つ間と投棄を選ぶ間は 1/4
+    // コマンドを打つ間と投棄を選ぶ間は 1/4
     for k in [':', 'j'] { a.press(Char(k)); let t = clock(&a); wait(&mut a, 2.0); let d = clock(&a) - t; assert!((d - 0.5).abs() < 0.05, "{k}: {d}"); a.press(Esc); }
 }
 /// 減速しても、記録の時計は実時間で進む
@@ -155,7 +164,7 @@ fn slowing_down_does_not_buy_time() {
     let r = &a.play.as_ref().unwrap().run;
     assert!((r.clock - 2.0).abs() < 0.1 && r.t < 0.7, "{} {}", r.clock, r.t);
 }
-/// 命令行で打った文字は、操縦のキーとして働かない
+/// コマンド欄で打った文字は、操縦のキーとして働かない
 #[test]
 fn typing_does_not_fly_the_machine() {
     let (mut a, _) = new();
@@ -182,7 +191,7 @@ fn falling_is_not_the_end() {
     assert!(matches!(a.scene, Scene::Review { peek: true }));
     let t = clock(&a); wait(&mut a, 1.0); assert_eq!(clock(&a), t);
     a.press(F(5));
-    // 隔離していれば解いて圧を待つ
+    // 遮断していれば解いて圧を待つ
     for _ in 0..30 { keys(&mut a, "fjjjk ."); if !a.play.as_ref().unwrap().run.down() { return; } }
     panic!("起き上がれない: {:?}", a.play.as_ref().unwrap().run.mech.plant.press);
 }
@@ -417,7 +426,7 @@ fn sound_can_be_turned_off() {
     keys(&mut a, "w..");
     assert_eq!(a.sounds(), (vec![], Default::default()));
     assert!(app(Box::new(s.clone()), false).profile.mute);
-    // 命令を打つ間の m は文字
+    // コマンドを打つ間の m は文字
     keys(&mut a, ":m");
     assert!(a.profile.mute);
     a.press(Esc);
@@ -438,7 +447,7 @@ fn a_paused_game_is_quiet() {
     wait(&mut a, 2.0);
     assert_eq!(a.sounds(), (vec![], Default::default()));
 }
-/// 帰り着くまでの音に、足音・着艀・帰還・評価が揃う
+/// 帰り着くまでの音に、足音・着回収船・帰還・評価が揃う
 #[test]
 fn a_run_home_is_heard() {
     use si_audio::Cue;
@@ -514,7 +523,7 @@ fn taped(a: &mut App, plan: usize) {
     panic!("終わらない");
 }
 fn paste(a: &mut App, s: &str) { for c in s.chars() { a.press(if c == '\n' { Enter } else { Char(c) }); } }
-/// 遊んだ1本を符号にして貼り付けると、別の人の画面で同じ結果になる。記録は動かない
+/// 遊んだ1本をコードにして貼り付けると、別の人の画面で同じ結果になる。記録は動かない
 #[test]
 fn a_shared_run_plays_back_the_same() {
     let (mut a, _) = new();
@@ -541,7 +550,7 @@ fn a_shared_run_plays_back_the_same() {
     go(&mut b);
     assert!(b.play.as_ref().unwrap().kind == Kind::Solo && id(&b) == id0);
 }
-/// 途中で切れた符号は、理由を出して貼り直せる。Esc で戻る
+/// 途中で切れたコードは、理由を出して貼り直せる。Esc で戻る
 #[test]
 fn a_torn_code_can_be_pasted_again() {
     let (mut a, _) = new();

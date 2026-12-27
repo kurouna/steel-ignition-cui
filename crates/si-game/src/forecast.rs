@@ -20,19 +20,23 @@ pub trait Oracle {
     /// いま1件に割ける通り数
     fn paths(&self) -> usize;
 }
-/// その場で解く。画面なしの実行と試験で使う。cap で通り数を抑える
-pub struct Inline { pub cap: usize, done: VecDeque<Answer> }
-impl Inline { pub fn new(cap: usize) -> Inline { Inline { cap, done: VecDeque::new() } } }
+/// その場で解く。画面なしの実行と試験で使う。cap で通り数を抑える。
+/// live は、操縦中に回し続ける分だけの上限。途中の画面を捨てる時は少なくして、待ち時間を減らす
+pub struct Inline { pub cap: usize, pub live: usize, done: VecDeque<Answer> }
+impl Inline {
+    pub fn new(cap: usize) -> Inline { Inline::quick(cap, cap) }
+    pub fn quick(live: usize, cap: usize) -> Inline { Inline { cap, live, done: VecDeque::new() } }
+}
 impl Oracle for Inline {
     fn ready(&self) -> bool { self.done.is_empty() }
-    fn post(&mut self, mut a: Ask) { a.n = a.n.min(self.cap); let t = std::time::Instant::now(); let fan = a.solve(); self.done.push_back(Answer { ask: a, fan, ms: t.elapsed().as_secs_f64() * 1000.0 }); }
+    fn post(&mut self, mut a: Ask) { a.n = a.n.min(if LIVE.contains(&a.what) { self.live } else { self.cap }); let t = std::time::Instant::now(); let fan = a.solve(); self.done.push_back(Answer { ask: a, fan, ms: t.elapsed().as_secs_f64() * 1000.0 }); }
     fn poll(&mut self) -> Option<Answer> { self.done.pop_front() }
-    fn paths(&self) -> usize { self.cap }
+    fn paths(&self) -> usize { self.live }
 }
 
 /// 操縦中に回し続ける4種
 pub const LIVE: [What; 4] = [What::Keep, What::Fire, What::BraceFire, What::Struck];
-/// センサの電源と姿勢計の数で、使える通り数が減る
+/// センサーの電源とジャイロの数で、使える通り数が減る
 pub fn budget(r: &Run, full: usize) -> usize {
     if !r.mech.plant.bus[2] { return full.min(64); }
     match r.mech.wear.gyro { 0 | 1 => full.min(2048) / 16, 2 => full / 4, _ => full }.max(16)
@@ -47,7 +51,7 @@ pub fn ask(r: &Run, what: What, full: usize, gen: u32) -> Option<Ask> {
     let shot = |delay, impulse, spread, braced| Some(Shot { delay, impulse, count: 1, interval: 1.0, spread, braced });
     Some(match what {
         What::Keep => base,
-        // 本編は押した瞬間に撃つ。ここを遅らせると、歩容の位相がずれて予告が外れる
+        // 本編は押した瞬間に撃つ。ここを遅らせると、歩みの位相がずれて予告が外れる
         What::Fire => Ask { shot: shot(0.0, r.recoil()?, 0.0, false), ..base },
         What::BraceFire => Ask { shot: shot(0.5, r.recoil()?, 0.0, true), cmd: Cmd { speed: 0.0, yaw_rate: 0.0, brace: true, ..base.cmd }, ..base },
         What::Struck => { let e = r.foe().filter(|e| e.can_fire())?; let d = sub(m.st.c, e.p); Ask { shot: shot(0.05, mul(d, e.def.hit / m.env.lever() / len(d).max(1.0)), 0.7, false), ..base } }
@@ -68,7 +72,7 @@ pub fn trial(what: What, m: &Mech, gust: f64, mu: f64, speed: f64, brace: bool, 
 }
 /// 修理画面の4つの場面 (速度段, 被弾するか)
 pub const REPAIR_ROWS: [(usize, bool); 4] = [(3, false), (4, false), (3, true), (4, true)];
-/// 損傷 w のまま次の任務を歩いた場合。漏れた系統は隔離した力で見る
+/// 損傷 w のまま次の任務を歩いた場合。漏れた系統は遮断した力で見る
 pub fn walk_with(w: &Wear, m: &Mission, row: usize, what: What, n: usize) -> Ask {
     let mut k = Mech::new(*w, [0.0; 2], 0.0);
     k.plant.fuel = m.fuel;
@@ -113,7 +117,7 @@ impl Foresight {
     /// 倒れる前の状態から、別の操作をした場合を頼む
     pub fn compare_past(&mut self, s: &Snap) {
         let c = s.cmd;
-        let alt: [(&'static str, Cmd); 5] = [("実際の操作を続ける", c), ("速歩(4.0)へ減速", Cmd { speed: 4.0, brace: false, ..c }), ("巡航(3.2)へ減速", Cmd { speed: 3.2, brace: false, ..c }), ("停止する", Cmd { speed: 0.0, brace: false, ..c }), ("踏ん張る [B]", Cmd { speed: 0.0, brace: true, ..c })];
+        let alt: [(&'static str, Cmd); 5] = [("実際の操作を続ける", c), ("早足(4.0)へ減速", Cmd { speed: 4.0, brace: false, ..c }), ("巡航(3.2)へ減速", Cmd { speed: 3.2, brace: false, ..c }), ("停止する", Cmd { speed: 0.0, brace: false, ..c }), ("踏ん張る [B]", Cmd { speed: 0.0, brace: true, ..c })];
         self.past += 1;
         self.urgent.retain(|a| !matches!(a.what, What::Redo(_)));
         self.redo = alt.iter().map(|a| (a.0, None)).collect();
@@ -142,6 +146,12 @@ impl Foresight {
             if let Some(a) = ask(r, w, o.paths(), self.gen) { o.post(a); break; }
         }
         fresh
+    }
+    /// いまの状態のまま、画面に出ている先読みだけを細かく解き直す。時間は進めない
+    pub fn refine(&mut self, r: &Run, full: usize) {
+        let solve = |w| ask(r, w, full, 0).map(|a| a.solve());
+        for (i, w) in LIVE.iter().enumerate() { self.fans[i] = solve(*w); }
+        for (i, q) in self.drops.iter_mut().enumerate() { *q = solve(What::Drop(i)).map(|f| f.p()); }
     }
     /// 計算中・待ちの比較が残っているか
     pub fn busy(&self) -> bool { !self.urgent.is_empty() || self.redo.iter().any(|q| q.1.is_none()) }

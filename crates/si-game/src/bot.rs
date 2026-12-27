@@ -41,7 +41,7 @@ impl Pilot {
         if self.n == 0 { self.start(r); }
         if r.down() { return self.get_up(r); }
         if r.home { self.gear(r, STOP); if r.mech.st.speed().abs() < 0.3 { self.act(r, Action::Kneel); } return; }
-        // 容器を取りに行く。倒れて落とした時も、止まって抱え直す
+        // 荷物を取りに行く。倒れて落とした時も、止まって抱え直す
         if let Some(q) = r.cargo_at.filter(|_| !r.mech.carry) {
             let d = si_sim::balance::len(sub(q, r.mech.st.c));
             if d < GRAB - 1.0 { self.gear(r, STOP); if r.mech.st.speed().abs() < 0.3 && self.act(r, Action::Kneel) { self.gear(r, [3, 4, 2, 3][self.plan]); } return; }
@@ -90,7 +90,7 @@ impl Pilot {
         let want = si_sim::exact::atan2(d[0], d[1]);
         if wrap(want - r.hdg).abs() > 0.05 { self.act(r, Action::Head(want)); }
     }
-    /// 起立手順。隔離で油圧が足りなければ、生きている系を戻す
+    /// 起き上がる手順。遮断で油圧が足りなければ、生きている系を戻す
     fn get_up(&mut self, r: &mut Run) {
         if r.recover == 3 && r.mech.lift() < LIFT { for s in [Side::L, Side::R] { if r.mech.plant.isolated[s.ix()] && r.mech.plant.ceiling(s.ix()) > LIFT { self.set(r, Switch::Isolate(s), false); } } }
         // 1手に約0.7秒かける

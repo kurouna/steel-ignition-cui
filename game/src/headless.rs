@@ -3,6 +3,7 @@ use crate::{app::*, i18n, oracle, store::*, ui};
 use crossterm::event::KeyCode::{self, *};
 use si_game::{forecast::Inline, profile::*};
 use si_render::Canvas;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 pub fn opt(a: &[String], n: &str) -> Option<String> { a.iter().position(|x| x == n).and_then(|i| a.get(i + 1)).cloned() }
 /// 記録を読むだけで、書かない置き場所
@@ -17,17 +18,22 @@ pub fn wait(a: &mut App, sec: f64) { for _ in 0..(sec * 30.0).round() as usize {
 /// キーを順に押す。'.' は1秒、',' は0.1秒待つ
 pub fn keys(a: &mut App, s: &str) { for c in s.chars() { match c { '.' => wait(a, 1.0), ',' => wait(a, 0.1), c => { a.press(keycode(c)); a.update(1.0 / 30.0); } } } }
 
+/// 撮影で、途中の先読みに使う通り数
+static PATHS: AtomicUsize = AtomicUsize::new(64);
 /// 1画面を書き出す
 pub fn shot(a: &[String]) -> Result<(), String> {
     let (w, h) = match opt(a, "--size") { Some(s) => s.split_once('x').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?))).ok_or("--size WxH")?, None => (280, 72) };
     // 記録は、場所を明示された時だけ読む。書くことはない
     let store: Box<dyn Store> = if std::env::var("STEEL_IGNITION_SAVE").is_ok() { Box::new(ReadOnly(FileStore::new(path()))) } else { Box::new(Memory::default()) };
-    let mut g = App::new(store, || Box::new(Inline::new(1024)));
+    // 途中の先読みは捨てるので粗く解き、写す1枚だけを細かく解き直す
+    if let Some(n) = opt(a, "--paths") { PATHS.store(n.parse::<usize>().ok().filter(|n| (1..=4096).contains(n)).ok_or("--paths 1..4096")?, Relaxed); }
+    let mut g = App::new(store, || Box::new(Inline::quick(PATHS.load(Relaxed), 1024)));
     if let Some(l) = opt(a, "--lang") { i18n::set(i18n::find(&l)); }
-    g.seed = opt(a, "--seed").and_then(|s| s.parse().ok()).unwrap_or(12345);
+    match opt(a, "--seed").and_then(|s| s.parse().ok()) { Some(n) => g.seed = n, None => g.deal(12345) }
     // 撮るたびに変わらないよう、日付は決めておく
     g.day = 20_814;
     keys(&mut g, &opt(a, "--keys").unwrap_or_default().replace("\\n", "\n").replace("\\e", "\u{1b}").replace("\\t", "\t"));
+    if matches!(g.scene, Scene::Play(_)) { if let Some(s) = &mut g.play { s.ahead.refine(&s.run, 1024); } }
     let mut cv = Canvas::new(w, h);
     ui::draw(&mut cv, &g);
     match opt(a, "--svg") { Some(p) => std::fs::write(p, cv.to_svg()).map_err(|e| e.to_string())?, None => print!("{}", cv.to_text()) }

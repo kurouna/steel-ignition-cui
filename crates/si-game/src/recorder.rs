@@ -8,7 +8,7 @@ pub struct Line { pub t: f64, pub sys: &'static str, pub lv: Lv, pub msg: Msg }
 /// 0.1秒ごとの値。転倒率は計算できていなければ NaN
 #[derive(Clone, Copy, Debug)]
 pub struct Sample { pub t: f64, pub margin: f64, pub p_fall: f64, pub speed: f64, pub vcmd: f64, pub knee: f64, pub load: f64 }
-/// 好判断の記録。a から b へ転倒率(または敵の捕捉)が下がった
+/// 好判断の記録。a から b へ転倒率(または敵のロック)が下がった
 #[derive(Clone, Debug)]
 pub struct Play { pub t: f64, pub what: Msg, pub kind: &'static str, pub a: f64, pub b: f64 }
 
@@ -50,7 +50,7 @@ impl Recorder {
             match e {
                 Event::Log(sys, lv, msg) => self.log.push(Line { t: r.t, sys, lv, msg }),
                 Event::Move(m) => { let old = self.pend.take().filter(|q| r.t - q.0 < 2.0).map_or(0.0, |q| q.2); self.pend = Some((r.t, m, f.p(What::Keep).unwrap_or(0.0).max(old))); }
-                Event::Evaded(m, a, b) => self.praise(r.t, m, "敵の捕捉", a, b),
+                Event::Evaded(m, a, b) => self.praise(r.t, m, "敵のロック", a, b),
                 Event::Shot { weapon, shake } => { self.shake = self.shake.max(shake); if weapon < 2 { self.flash = 1.0; } }
                 Event::Shock(k) => self.shake = self.shake.max(k),
                 Event::Struck => self.shake = 1.0,
@@ -103,24 +103,24 @@ pub fn caution(r: &Run, f: &Foresight) -> Option<Caution> {
     let (f0, f1) = (|v: f64| format!("{v:.0}"), |v: f64| format!("{v:.1}"));
     let say = |lv, what: Msg, how: &'static str| Some(Caution { lv, what, how: (!how.is_empty()).then(|| how.into()) });
     let still = m.st.speed().abs() < 0.3;
-    if r.down() { return say(Lv::Warn, "転倒 DOWN".into(), "起立手順を実行"); }
+    if r.down() { return say(Lv::Warn, "転倒 DOWN".into(), "[F] [J] [K] [Space] の順に押す"); }
     // やることがはっきりしている時は、ほかの注意より先に出す
-    if r.fetched && r.cargo_near().is_some() { return say(Lv::Caution, "容器が落ちている".into(), "止まって [K] で抱える"); }
-    if r.home { return say(Lv::Good, "艀に着いた".into(), if still { "[K] 膝をつき、主機を止める" } else { "[X] 停止" }); }
-    if !r.fetched && r.goal().1 < GRAB { return say(Lv::Good, "容器がある".into(), if still { "[K] 抱える" } else { "[X] 停止" }); }
+    if r.fetched && r.cargo_near().is_some() { return say(Lv::Caution, "荷物が落ちている".into(), "止まって [K] で抱える"); }
+    if r.home { return say(Lv::Good, "回収船に着いた".into(), if still { "[K] 膝をつき、エンジンを止める" } else { "[X] 停止" }); }
+    if !r.fetched && r.goal().1 < GRAB { return say(Lv::Good, "荷物がある".into(), if still { "[K] 抱える" } else { "[X] 停止" }); }
     if k > 0.20 { return say(Lv::Warn, msg!("このままでは転倒 {0}%", f0(k * 100.0)), if r.brace { "構えを保つ" } else if r.gear <= STOP { "踏ん張り [B]" } else { "減速 [S] / 踏ん張り [B]" }); }
-    if p.fuel <= 0.0 { return say(Lv::Warn, msg!("燃料切れ  蓄電で残り{0}秒", f0(p.battery * 1000.0 / p.demand.max(1.0))), ""); }
-    if r.left <= 0.0 && !r.home { return say(Lv::Warn, msg!("期限切れ   離岸まで {0}秒", f0((GRACE - r.late).max(0.0))), ""); }
-    if let Some(d) = r.m.deck.filter(|d| m.weight() > *d) { return say(Lv::Caution, msg!("床の限界 {0}t を超過 {1}t", f0(d), f1(m.weight())), "[J] 投棄"); }
-    if p.battery < 6.0 { return say(Lv::Warn, "蓄電 残少".into(), "bus d off"); }
-    if m.st.mode == Mode::Brace && m.st.off_axis(r.aim_yaw()) > 0.6 { return say(Lv::Caution, "構えと射線がずれている".into(), "[B] を2回で踏み直し"); }
+    if p.fuel <= 0.0 { return say(Lv::Warn, msg!("燃料切れ  バッテリー残り{0}秒", f0(p.battery * 1000.0 / p.demand.max(1.0))), ""); }
+    if r.left <= 0.0 && !r.home { return say(Lv::Warn, msg!("期限切れ   出航まで {0}秒", f0((GRACE - r.late).max(0.0))), ""); }
+    if let Some(d) = r.m.deck.filter(|d| m.weight() > *d) { return say(Lv::Caution, msg!("床の限界 {0}t を超過 {1}t", f0(d), f1(m.weight())), "[J] 捨てる"); }
+    if p.battery < 6.0 { return say(Lv::Warn, "バッテリー 残りわずか".into(), "bus d off"); }
+    if m.st.mode == Mode::Brace && m.st.off_axis(r.aim_yaw()) > 0.6 { return say(Lv::Caution, "踏ん張りの向きが狙いとずれている".into(), "[B] を2回で踏み直し"); }
     if let Some((s, t)) = r.oil_left() {
-        // 両方を隔離すると、互いに補えず両脚の力が落ちる
-        let how = if p.isolated[1 - s] { ["B系を隔離中。止めずに急ぐ", "A系を隔離中。止めずに急ぐ"] } else { ["[I] 隔離(左脚の力85%)", "[I] 隔離(右脚の力85%)"] }[s];
+        // 両方を遮断すると、互いに補えず両脚の力が落ちる
+        let how = if p.isolated[1 - s] { ["B系を遮断中。止めずに急ぐ", "A系を遮断中。止めずに急ぐ"] } else { ["[I] 漏れを止める(左脚の力85%)", "[I] 漏れを止める(右脚の力85%)"] }[s];
         return say(Lv::Caution, msg!(["油圧A系 漏れ 空まで{0}秒", "油圧B系 漏れ 空まで{0}秒"][s], f0(t)), how);
     }
     if p.knee[1].max(p.knee[0]) > 120.0 { return say(Lv::Caution, "膝 過熱".into(), "減速 [S]"); }
-    if k > 0.03 { return say(Lv::Caution, msg!("姿勢余裕 低下  転倒 {0}%", f0(k * 100.0)), ""); }
+    if k > 0.03 { return say(Lv::Caution, msg!("バランス低下  転倒 {0}%", f0(k * 100.0)), ""); }
     None
 }
 /// 脚の力から見た、続けて歩ける速さの目安 [m/s](試験の表による)

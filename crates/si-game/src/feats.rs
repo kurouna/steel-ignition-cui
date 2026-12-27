@@ -6,15 +6,15 @@ pub struct Feat { pub id: &'static str, pub name: &'static str, pub how: &'stati
 /// 評価S の称号だけは、契約と単発で点の数え方が違うので別に見る
 const ACE: &str = "ace";
 pub static FEATS: &[Feat] = &[
-    Feat { id: "clean", name: "完全帰還", how: "荷物あり・転倒なし・投棄なしで帰る", got: |r, _| score::clean(r) },
-    Feat { id: "untouched", name: "無傷", how: "敵のいる帰路を、1発も受けずに帰る", got: |r, _| !r.foes.is_empty() && r.struck == 0 },
+    Feat { id: "clean", name: "完全帰還", how: "荷物あり・転倒なし・捨てた物なしで帰る", got: |r, _| score::clean(r) },
+    Feat { id: "untouched", name: "無傷", how: "敵のいる帰り道を、1発も受けずに帰る", got: |r, _| !r.foes.is_empty() && r.struck == 0 },
     Feat { id: "ghost", name: "影", how: "敵に一度も狙われずに帰る", got: |r, _| !r.foes.is_empty() && !r.spotted },
     Feat { id: "silent", name: "沈黙", how: "敵がいても、1発も撃たずに帰る", got: |r, _| !r.foes.is_empty() && r.used == [0; 3] },
     Feat { id: "disarm", name: "砲封じ", how: "敵の主砲を壊して帰る", got: |r, _| r.foes.iter().any(|e| e.lost(Role::Gun) > 0) },
     Feat { id: "brink", name: "紙一重", how: "転倒率80%から、倒れずに立て直して帰る", got: |r, c| r.falls == 0 && c.hist.iter().any(|s| s.p_fall >= 0.8) },
     Feat { id: "phoenix", name: "七転び八起き", how: "2回倒れても、起き上がって帰る", got: |r, _| r.falls >= 2 },
     Feat { id: "tide", name: "潮際", how: "期限の残り5秒以内に帰る", got: |r, _| r.left > 0.0 && r.left <= 5.0 },
-    Feat { id: "bare", name: "身ひとつ", how: "武器を全部捨て、容器を持って帰る", got: |r, _| r.mech.carry && !r.mech.wear.arms[0] && !r.mech.wear.arms[1] },
+    Feat { id: "bare", name: "身ひとつ", how: "武器を全部捨て、荷物を持って帰る", got: |r, _| r.mech.carry && !r.mech.wear.arms[0] && !r.mech.wear.arms[1] },
     Feat { id: ACE, name: "達人", how: "評価S で帰る", got: |_, _| false },
 ];
 pub fn find(id: &str) -> Option<&'static Feat> { FEATS.iter().find(|f| f.id == id) }

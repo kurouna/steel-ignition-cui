@@ -14,7 +14,7 @@ pub fn draw(cv: &mut Canvas, a: &App, g: &Session, peek: bool) {
     let end = if won { r.t } else { r.fall_t.unwrap_or(r.t) };
     let from = (end - 30.0).max(0.0);
     let v: Vec<&Sample> = g.rec.hist.iter().filter(|s| s.t >= from && s.t <= end + 0.05).collect();
-    let rows: [(&str, &str, fn(&Sample) -> f64, f64, f64, Rgb); 5] = [("平衡の余裕", "m", |s| s.margin, -0.5, 2.0, GREEN), ("先読みの転倒率", "%", |s| s.p_fall * 100.0, 0.0, 100.0, WARN), ("速度(水色=指令)", "m/s", |s| s.speed, 0.0, 6.5, TEXT), ("右膝温度", "°C", |s| s.knee, 60.0, 180.0, CAUTION), ("電力負荷", "kW", |s| s.load, 0.0, 1200.0, DIM)];
+    let rows: [(&str, &str, fn(&Sample) -> f64, f64, f64, Rgb); 5] = [("バランスの余裕", "m", |s| s.margin, -0.5, 2.0, GREEN), ("先読みの転倒率", "%", |s| s.p_fall * 100.0, 0.0, 100.0, WARN), ("速度(水色=指令)", "m/s", |s| s.speed, 0.0, 6.5, TEXT), ("右膝温度", "°C", |s| s.knee, 60.0, 180.0, CAUTION), ("電力負荷", "kW", |s| s.load, 0.0, 1200.0, DIM)];
     let rh = (ph - 6) / 5;
     let (px, pw) = (22, (gw - 34) as usize);
     let tx = |t: f64| ((t - from) / (end - from).max(1.0) * pw as f64 * 2.0) as f32;
@@ -70,7 +70,7 @@ pub fn draw(cv: &mut Canvas, a: &App, g: &Session, peek: bool) {
     }
     if won {
         y += 1;
-        for (who, s, c) in [("OPS", if m.carry { "着艀を確認。よく連れて帰った。" } else { "着艀を確認。容器が無いので報酬は出ない。" }, TEXT), ("整備長", "膝はひどい。だが、脚で帰ってきた。", TEXT), ("機体", "主機停止。余熱 3時間。", DIM)] { cv.put(cx + 3, y, who, DIM, None); let q = fold(tr(s), sx as usize - 14); for (i, s) in q.iter().enumerate() { cv.put(cx + 12, y + i as i32, s, c, None); } y += gap.max(q.len() as i32); }
+        for (who, s, c) in [("OPS", if m.carry { "回収船に到着。よく連れて帰った。" } else { "回収船に到着。荷物が無いので報酬は出ない。" }, TEXT), ("整備長", "膝はひどい。だが、脚で帰ってきた。", TEXT), ("機体", "エンジン停止。余熱 3時間。", DIM)] { cv.put(cx + 3, y, who, DIM, None); let q = fold(tr(s), sx as usize - 14); for (i, s) in q.iter().enumerate() { cv.put(cx + 12, y + i as i32, s, c, None); } y += gap.max(q.len() as i32); }
     } else {
         if let Some(l) = r.outcome.filter(|_| !peek).and_then(|o| if let si_game::Outcome::Lost(l) = o { Some(l) } else { None }) { for s in fold(&t!("未帰還: {0}", l.why()), cw as usize - 6) { cv.put(cx + 3, y, &s, WARN, None); y += 1; } }
         if r.fall_t.is_some() {
@@ -80,7 +80,7 @@ pub fn draw(cv: &mut Canvas, a: &App, g: &Session, peek: bool) {
             let e = g.rec.snaps.back().map_or(m.env, |s| s.env);
             let k = (e.leg(1) < e.leg(0)) as usize;
             cv.put(cx + 3, y + 2, &t!("{0}脚の力は {1}%。足の振り出しが追いつかず、", ["左", "右"][k], format!("{:.0}", e.leg(k) * 100.0)), TEXT, None);
-            cv.put(cx + 3, y + 3, "着地点が捕捉点に届かなくなって倒れた。", TEXT, None);
+            cv.put(cx + 3, y + 3, "足がバランス点に届かなくなって倒れた。", TEXT, None);
         } else {
             if r.falls == 0 { cv.put(cx + 3, y, "記録された転倒はありません。", DIM, None); y += 1; }
             if let Some(m) = si_game::coach::next_time(r) { for (i, s) in fold(&i18n::say(&m), cw as usize - 6).iter().enumerate() { cv.put(cx + 3, y + 1 + i as i32, s, CMD, None); } }
@@ -130,8 +130,8 @@ pub fn draw(cv: &mut Canvas, a: &App, g: &Session, peek: bool) {
 fn review_keys(cv: &mut Canvas, g: &Session, peek: bool, h: i32) {
     use crate::session::Kind;
     cv.put(1, h - 1, if peek { "時間は止まっている。Esc か Enter で操縦へ戻る" } else { match g.kind {
-        Kind::Solo if g.run.over() => "Enter タイトルへ   R もう一度   Y 結果カードをコピー   C リプレイの符号をコピー   P 収支/スコア",
-        Kind::Replay => "Enter タイトルへ   R もう一度再生   T 同じ条件で挑戦   C 符号をコピー   P 収支/スコア",
+        Kind::Solo if g.run.over() => "Enter タイトルへ   R もう一度   Y 結果カードをコピー   C リプレイコードをコピー   P 収支/スコア",
+        Kind::Replay => "Enter タイトルへ   R もう一度再生   T 同じ条件で挑戦   C コードをコピー   P 収支/スコア",
         Kind::Solo | Kind::Training | Kind::Ride => "Enter タイトルへ   R もう一度   Y 結果カードをコピー   P 収支/スコア",
         Kind::Contract => "Enter 修理と次の任務へ   Y 結果カードをコピー   P 収支/スコア",
         Kind::Example => "Enter タイトルへ   Y 結果カードをコピー   P 収支/スコア",
@@ -175,7 +175,7 @@ fn score(cv: &mut Canvas, a: &App, g: &Session, x: i32, y: i32, w: i32, h: i32) 
         if g.fresh.score { cv.put(x + 3, y + 14, "自己最高を更新", CMD, None); }
         else if let Some(t) = a.profile.score(&r.m.id) { cv.put(x + 3, y + 14, &t!("自己最高 {0}点", num(t.points)), DIM, None); }
     }
-    if let Some(ok) = g.verdict().filter(|_| h > 15) { cv.put(x + 3, y + 14, if ok { "符号の結果と一致" } else { "符号の結果と違う" }, if ok { GREEN } else { WARN }, None); }
+    if let Some(ok) = g.verdict().filter(|_| h > 15) { cv.put(x + 3, y + 14, if ok { "コードの結果と一致" } else { "コードの結果と違う" }, if ok { GREEN } else { WARN }, None); }
     if h > 17 && r.won() { cv.put(x + 3, y + 16, " [Y] 結果カードをコピー ", BG, Some(CMD)); }
     // 次に押す物。帰れなかった時は、もう一度を先に勧める
     if !r.won() && matches!(g.kind, crate::session::Kind::Solo) && matches!(a.scene, Scene::Review { peek: false }) { cv.put(x + 3, y + h.min(17) - 2, " [R] もう一度 ", BG, Some(CMD)); }

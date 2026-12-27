@@ -12,7 +12,7 @@ impl Training {
         *self = Training { step: n.min(STEPS - 1), seen: false, shots: r.used[0] + r.used[1], falls: r.falls };
         let mut to = |k: usize| { if r.down() { r.stand(); } r.brace = false; r.gear = k; };
         match n {
-            2 => { to(3); r.fx(&Fx::Knee { side: Side::R, add: -1.0, lim: 0.72 }); r.say("OPS", Lv::Radio, "訓練用に右膝を弱くした。速歩から上は危ない"); }
+            2 => { to(3); r.fx(&Fx::Knee { side: Side::R, add: -1.0, lim: 0.72 }); r.say("OPS", Lv::Radio, "訓練用に右膝を弱くした。早足から上は危ない"); }
             3 => to(STOP),
             4 => { to(3); let _ = r.apply(Action::Set(Switch::Lights, true)); }
             5 => { to(STOP); r.push(150e3); r.say("OPS", Lv::Radio, "横から押して倒した。起こしてみろ"); }
@@ -28,7 +28,7 @@ impl Training {
             0 => r.gear >= 3 && v > 2.2,
             1 => v < 0.35 && r.mech.st.mode != Mode::Walk && r.mech.st.steps > 0,
             2 => { self.seen |= risk.is_some_and(|p| p > 0.5); self.seen && risk.is_some_and(|p| p < 0.05) && r.gear <= 3 }
-            // 踏ん張って撃つまで繰り返す
+            // 踏張って撃つまで繰り返す
             3 => { let n = r.used[0] + r.used[1]; let ok = n > self.shots && r.mech.st.mode == Mode::Brace && r.mech.st.stall == 0.0; self.shots = n; ok }
             4 => !r.mech.plant.lights,
             5 => r.falls > self.falls && !r.down(),

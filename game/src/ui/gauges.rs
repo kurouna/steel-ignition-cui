@@ -1,4 +1,4 @@
-//! 操縦席の計器。どれも数字・棒・折れ線だけで示す。図で描くのは、平衡計の足場と戦術図だけ。
+//! 操縦席の計器。どれも数字・棒・折れ線だけで示す。図で描くのは、バランス計の足場と戦術図だけ。
 use super::*;
 use si_game::{foe::*, forecast::What, recorder::*, run::*, tables::*};
 use si_render::Dots;
@@ -13,16 +13,16 @@ pub fn mission(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
     cv.panel(x, y, w, h, "MISSION  時間と収支", if r.calm { GREEN } else if r.left < 20.0 { WARN } else if r.left < 60.0 { CAUTION } else { GREEN });
     let row = |cv: &mut Canvas, i: i32, n: &str, v: &str, s: &str, c: Rgb| { cv.put(x + 2, y + i, n, DIM, None); right(cv, x + 17, y + i, v, c); cv.put(x + 19, y + i, s, c, None); };
     let to = r.goal().1;
-    // 容器を取りに行く間は、帰り道の分も足す
+    // 荷物を取りに行く間は、帰り道の分も足す
     let all = if r.fetched { to } else { to + r.m.dist };
     // 期限に間に合う速さを、いつも横に出す
     let need = (all - PORT).max(0.0) / r.left.max(0.1);
     if r.calm { row(cv, 1, "期限", "--", "期限なし。何度でも", GREEN); }
     else if r.left > 0.0 { row(cv, 1, "期限", &clock(r.left), &t!("残り{0}m  要{1}m/s", format!("{:.0}", to), format!("{:.1}", need)), if need > 3.2 { WARN } else if need > 2.4 { CAUTION } else { TEXT }); }
-    else { row(cv, 1, "期限", &clock(GRACE - r.late), &t!("離岸まで。残り{0}m", format!("{:.0}", all)), WARN); }
+    else { row(cv, 1, "期限", &clock(GRACE - r.late), &t!("出航まで。残り{0}m", format!("{:.0}", all)), WARN); }
     match r.oil_left() {
         Some((k, s)) => row(cv, 2, ["A系油", "B系油"][k], &clock(s), "空になるまで", if s < 25.0 { WARN } else { CAUTION }),
-        None => row(cv, 2, "作動油", "--", if m.plant.isolated[1] { "隔離中 右脚85%" } else if m.plant.isolated[0] { "隔離中 左脚85%" } else { "漏れなし" }, DIM),
+        None => row(cv, 2, "作動油", "--", if m.plant.isolated[1] { "漏れ停止 右脚85%" } else if m.plant.isolated[0] { "漏れ停止 左脚85%" } else { "漏れなし" }, DIM),
     }
     let burn = (m.plant.supply * BURN).max(1e-6);
     let left = m.plant.fuel / burn;
@@ -38,15 +38,15 @@ pub fn mission(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
         let c = g.run.mech.st.c;
         let (e, n) = (c[0], c[1] - r.m.dist);
         let far = |v: f64, a: &'static str, b: &'static str| if v.abs() < 0.5 { String::new() } else { t!(if v > 0.0 { a } else { b }, format!("{:.0}", v.abs())) };
-        row(cv, 5, "起点から", &format!("{:.0}m", e.hypot(n)), &format!("{} {}", far(e, "東{0}m", "西{0}m"), far(n, "北{0}m", "南{0}m")), GREEN);
+        row(cv, 5, "スタートから", &format!("{:.0}m", e.hypot(n)), &format!("{} {}", far(e, "東{0}m", "西{0}m"), far(n, "北{0}m", "南{0}m")), GREEN);
     } else { row(cv, 5, "収支", &yen(a + b), &t!("報酬{0} 支出{1}", a, (-b)), if a + b < 0 { CAUTION } else { GREEN }); }
     if h > 7 {
         // 見つかりやすさの内訳。どれを切れば閾値を下回るかが分かる
         let (e, (sum, lim)) = (r.exposure(), r.showing());
         let c = if sum >= lim { CAUTION } else { GREEN };
-        let k = cv.put(x + 2, y + 6, &t!("露見 {0}/{1}", format!("{:.0}", e.iter().map(|v| (v * 100.0).round()).sum::<f64>()), format!("{:.0}", lim * 100.0)), c, None);
+        let k = cv.put(x + 2, y + 6, &t!("発見度 {0}/{1}", format!("{:.0}", e.iter().map(|v| (v * 100.0).round()).sum::<f64>()), format!("{:.0}", lim * 100.0)), c, None);
         let mut k = cv.put(k + 1, y + 6, "(", DIM, None);
-        for (i, (n, v)) in ["熱", "灯", "測", "動", "砲"].iter().zip(e).enumerate() { k = cv.put(k + (i > 0) as i32, y + 6, &t!("{0}{1}", n, format!("{:.0}", v * 100.0)), if v > 0.2 { CAUTION } else { DIM }, None); }
+        for (i, (n, v)) in ["熱", "光", "探", "動", "砲"].iter().zip(e).enumerate() { k = cv.put(k + (i > 0) as i32, y + 6, &t!("{0}{1}", n, format!("{:.0}", v * 100.0)), if v > 0.2 { CAUTION } else { DIM }, None); }
         cv.put(k, y + 6, ")", DIM, None);
     }
 }
@@ -79,10 +79,10 @@ pub fn drive(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
     cv.put(x + 2, y + 9, "構え", DIM, None);
     cv.put(x + 10, y + 9, st, if r.down() { WARN } else { TEXT }, None);
     cv.put(x + 20, y + 9, &t!("路面 μ{0}", format!("{:.2}", m.env.mu)), DIM, None);
-    cv.put(x + 2, y + 11, "歩容", DIM, None);
+    cv.put(x + 2, y + 11, "歩み", DIM, None);
     let ph = if m.st.mode == Mode::Walk { (m.st.t / step_time(m.st.vcmd)) as f32 } else { 0.0 };
     cv.bar(x + 8, y + 11, 24, ph, CMD, Some(COMMIT as f32));
-    cv.put(x + 34, y + 11, if m.st.stance == 0 { "支持 左" } else { "支持 右" }, TEXT, None);
+    cv.put(x + 34, y + 11, if m.st.stance == 0 { "軸足 左" } else { "軸足 右" }, TEXT, None);
     // 音の代わりに拍を見せる。両足が着く前後の操作は滑らか、宙にある時の操作は荒れる
     let walk = m.st.mode == Mode::Walk;
     let good = !walk || ph < 0.18 || ph > 0.86;
@@ -115,8 +115,8 @@ pub fn legs(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
     let on = |k: usize| !r.down() && (m.st.mode != Mode::Walk || m.st.stance == k);
     let share = if m.st.mode == Mode::Walk { 1.0 } else { 0.5 };
     let kn = |f: f64| [0, 1].map(|k| if on(k) { (format!("{:.0} kN", f * share), CMD) } else { ("0 kN".into(), DIM) });
-    row(y + 8, "床反力 垂直", kn(vert));
-    row(y + 9, "床反力 水平", kn(vert * (len(cop) / m.env.high).min(m.env.mu)));
+    row(y + 8, "足裏の力 縦", kn(vert));
+    row(y + 9, "足裏の力 横", kn(vert * (len(cop) / m.env.high).min(m.env.mu)));
 }
 
 /// 部位の状態と、操縦への影響。文字と色だけで示す
@@ -131,13 +131,13 @@ pub fn status(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
         if m.wear.knee[k] < 0.9 { (t!("シリンダ損傷  力 {0}%", format!("{:.0}", f * 100.0)), c) } else if f < 0.9 { (t!("力 {0}%", format!("{:.0}", f * 100.0)), c) } else { ok() }
     };
     let rows: [(&str, (String, Rgb)); 7] = [
-        ("頭部", if miss > 1.0 { (t!("測距の欠落 {0}%", format!("{:.0}", miss)), CAUTION) } else { ok() }),
-        ("姿勢", if m.wear.gyro < GYROS { (t!("姿勢計 {0}/3基", m.wear.gyro), if m.wear.gyro < 2 { WARN } else { CAUTION }) } else { ok() }),
-        ("左腕", if pinned(-1.0) { ("下敷き".into(), WARN) } else if !m.wear.arm_l { ("駆動部 停止".into(), WARN) } else if m.carry { ("容器を把持".into(), CMD) } else { ok() }),
+        ("頭部", if miss > 1.0 { (t!("スキャンの欠け {0}%", format!("{:.0}", miss)), CAUTION) } else { ok() }),
+        ("姿勢", if m.wear.gyro < GYROS { (t!("ジャイロ {0}/3基", m.wear.gyro), if m.wear.gyro < 2 { WARN } else { CAUTION }) } else { ok() }),
+        ("左腕", if pinned(-1.0) { ("下敷き".into(), WARN) } else if !m.wear.arm_l { ("駆動部 停止".into(), WARN) } else if m.carry { ("荷物を保持".into(), CMD) } else { ok() }),
         ("右腕", if pinned(1.0) { ("下敷き".into(), WARN) } else if !m.wear.arms[0] { ("砲なし".into(), DIM) } else { ok() }),
         ("左脚", leg(0)),
         ("右脚", leg(1)),
-        ("油圧", { let p = &m.plant; let (a, b) = (p.leak[0] > 0.0 && !p.isolated[0], p.leak[1] > 0.0 && !p.isolated[1]); if a && b { ("両系 漏れ".into(), WARN) } else if a { ("A系 漏れ".into(), WARN) } else if b { ("B系 漏れ".into(), CAUTION) } else if p.isolated[1] { ("B系 隔離中".into(), CAUTION) } else if p.isolated[0] { ("A系 隔離中".into(), CAUTION) } else { ok() } })];
+        ("油圧", { let p = &m.plant; let (a, b) = (p.leak[0] > 0.0 && !p.isolated[0], p.leak[1] > 0.0 && !p.isolated[1]); if a && b { ("両系 漏れ".into(), WARN) } else if a { ("A系 漏れ".into(), WARN) } else if b { ("B系 漏れ".into(), CAUTION) } else if p.isolated[1] { ("B系 遮断中".into(), CAUTION) } else if p.isolated[0] { ("A系 遮断中".into(), CAUTION) } else { ok() } })];
     let worst = if rows.iter().any(|r| r.1 .1 == WARN) { WARN } else if rows.iter().any(|r| r.1 .1 == CAUTION) { CAUTION } else { GREEN };
     cv.panel(x, y, w, h, "SYSTEM STATUS", worst);
     for (i, (n, (s, c))) in rows.iter().enumerate() {
@@ -149,8 +149,8 @@ pub fn status(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
     let mut memo: Vec<&str> = vec![];
     if r.down() { memo.push("上の腕と脚で起き上がる"); }
     else if s < 2.0 { memo.push("踏み出しが狭い。巡航でも倒れる"); }
-    else if s < 3.5 { memo.push("速歩は危うく、強行は倒れる"); }
-    else if s < 5.0 { memo.push("強行は倒れる"); }
+    else if s < 3.5 { memo.push("早足は危うく、全速は倒れる"); }
+    else if s < 5.0 { memo.push("全速は倒れる"); }
     if m.wear.gyro < 3 { memo.push("先読みが粗く、転倒率は幅を持つ"); }
     if m.plant.isolated[1] { memo.push("腰の旋回が遅い"); }
     if m.carry && !r.down() { memo.push("左が重く、左へ倒れやすい"); }
@@ -182,7 +182,7 @@ pub fn log(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
 pub fn foresight(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
     let m = &g.run.mech;
     cv.panel(x, y, w, h, "FORESIGHT  先読み 5秒", if g.ahead.p(What::Keep).is_some_and(|p| p > 0.2) { WARN } else { CMD });
-    // 姿勢計やセンサを失うか、512通りも解けていない時
+    // ジャイロやセンサーを失うか、512通りも解けていない時
     let few = !m.plant.bus[2] || m.wear.gyro < 3 || g.ahead.keep().is_some_and(|f| f.n < 512);
     let rows = [("このまま", 0usize), ("今撃つ", 1), ("踏張って撃つ", 2), ("被弾したら", 3)];
     for (i, (n, k)) in rows.iter().enumerate() {
@@ -228,12 +228,12 @@ pub fn foresight(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
     right(cv, x + w - 2, y + h - 2, "余裕[m]", DIM);
 }
 
-/// 平衡の主計器。上から見た足場と重心。線だけで描き、意味の説明は操作一覧に置く
+/// バランスの主計器。上から見た足場と重心。線だけで描き、意味の説明は操作一覧に置く
 pub fn balance(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
     let (r, m) = (&g.run, &g.run.mech);
     let left = m.st.margin(&m.env);
     let c = if r.down() || left < 0.25 { WARN } else if left < 0.5 { CAUTION } else { GREEN };
-    cv.panel(x, y, w, h, "BALANCE  足場と捕捉点", c);
+    cv.panel(x, y, w, h, "BALANCE  足場とバランス点", c);
     let dw = (w - 24).max(30) as usize;
     let dh = h as usize - 2;
     let mut d = Dots::new(dw, dh);
@@ -318,21 +318,32 @@ pub fn tactical(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
     for z in r.m.zones.iter() { let q = [[z.lo[0], z.lo[1]], [z.hi[0], z.lo[1]], [z.hi[0], z.hi[1]], [z.lo[0], z.hi[1]]].map(|k| { let e = p(k); (e.0 as f32, e.1 as f32) }); for i in 0..4 { d.line(q[i], q[(i + 1) % 4], CAUTION); } }
     d.blit(cv, x + 1, y + 1);
     let mut mark = |q: V2, s: &str, c: Rgb| { let e = p(q); let (ex, ey) = (x + 1 + (e.0 / 2.0).floor() as i32, y + 1 + (e.1 / 4.0).floor() as i32); if ex > x && ex < x + w - 6 && ey > y && ey < y + h - 1 { cv.put(ex, ey, s, c, None); } };
-    if r.fetched { mark([0.0, 0.0], "▣ 艀", GREEN); }
-    if let Some(q) = r.cargo_at { mark(q, "■ 容器", CAUTION); }
+    if let Some(q) = r.cargo_at.filter(|_| r.fetched) { mark(q, "■ 荷物", CAUTION); }
     // 狙っている敵を最後に描き、重なっても隠れないようにする
     for (i, e) in r.foes.iter().enumerate().filter(|q| q.0 != r.target).chain(r.foes.get(r.target).map(|e| (r.target, e))) { mark(e.p, &t!("{0} T{1}{2}", (if e.los { "◆" } else { "◇" }), e.id, (if e.los || i != r.target { "" } else { "?" })), if e.down { DIM } else { ENEMY }); }
     cv.put(x + 1 + dw as i32 / 2, y + h - 3, "▲", CMD, None);
-    right(cv, x + w - 2, y + h - 2, "環 50m", DIM);
+    // 目的地は、範囲の外や後ろにあっても、縁に寄せて必ず出す
+    if !r.calm {
+        let (q, far) = r.goal();
+        let s = t!(if r.fetched { "▣ 回収船 {0}m" } else { "■ 荷物 {0}m" }, format!("{far:.0}"));
+        let e = p(q);
+        let (ex, ey) = ((x + 1 + (e.0 / 2.0).floor() as i32).clamp(x + 2, x + w - 3 - sw(&s) as i32), (y + 1 + (e.1 / 4.0).floor() as i32).clamp(y + 1, y + h - 4));
+        cv.put(ex, ey, &s, GREEN, None);
+    }
+    // 記号の意味
+    let k = cv.put(x + 2, y + h - 2, "▲自機", CMD, None);
+    let k = cv.put(k + 1, y + h - 2, "◆敵", ENEMY, None);
+    cv.put(k + 1, y + h - 2, "◇見失った敵", DIM, None);
+    right(cv, x + w - 2, y + h - 2, "輪 50m", DIM);
 }
 
 pub fn fire_control(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
     let r = &g.run;
-    cv.panel(x, y, w, h, "FIRE CONTROL  弾着予測 512発", ENEMY);
+    cv.panel(x, y, w, h, "FIRE CONTROL  着弾予測 512発", ENEMY);
     match r.foe() {
         Some(e) => {
             cv.put(x + 2, y + 1, &t!("T{0} {1}", e.id, e.def.name), ENEMY, None);
-            right(cv, x + w - 2, y + 1, if e.down { "行動停止" } else if r.ping > 0.0 { "強測距中" } else if r.smoke > 0.0 { "発煙中" } else if e.los { "追尾中" } else { "遮蔽中" }, if e.los { TEXT } else { CAUTION });
+            right(cv, x + w - 2, y + 1, if e.down { "行動停止" } else if r.ping > 0.0 { "強スキャン中" } else if r.smoke > 0.0 { "スモーク中" } else if e.los { "追尾中" } else { "物陰にいる" }, if e.los { TEXT } else { CAUTION });
         }
         None => { cv.put(x + 2, y + 1, "敵なし", DIM, None); }
     }
@@ -366,8 +377,8 @@ pub fn fire_control(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32
     let has = r.foe().is_some();
     let n = |v: String| if has { v } else { "--".into() };
     cv.put(x + 27, yy, &t!("距離 {0} m", n(format!("{:4.0}", r.range()))), TEXT, None);
-    cv.put(x + 27, yy + 1, &t!("散布 {0} m 1σ", n(format!("{:4.2}", r.sigma()))), TEXT, None);
-    cv.put(x + 27, yy + 2, &t!("弾着 {0} 秒後", n(format!("{:.2}", r.range() / 1500.0))), TEXT, None);
+    cv.put(x + 27, yy + 1, &t!("誤差 {0} m 1σ", n(format!("{:4.2}", r.sigma()))), TEXT, None);
+    cv.put(x + 27, yy + 2, &t!("着弾 {0} 秒後", n(format!("{:.2}", r.range() / 1500.0))), TEXT, None);
     match why {
         Some((a, b)) => { let k = cv.put(x + 2, yy + 4, &i18n::say(&a), CAUTION, None); cv.put(k + 2, yy + 4, b, CMD, None); }
         None => { cv.put(x + 2, yy + 4, "[Tab] 部位  歩くと揺れる。山を待って撃つ", DIM, None); }
@@ -383,7 +394,7 @@ pub fn weapons(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
         let on = i == r.weapon;
         cv.put(x + 1, yy, if on { "▶" } else { " " }, CMD, None);
         cv.put(x + 3, yy, &t!("{0} {1}", (i + 1), d.name), if on { TEXT } else { DIM }, None);
-        if i < 2 && !m.wear.arms[i] { right(cv, x + 27, yy, if r.dropped.iter().any(|q| q.0 == i) { "投棄済" } else { "なし" }, FRAME); continue; }
+        if i < 2 && !m.wear.arms[i] { right(cv, x + 27, yy, if r.dropped.iter().any(|q| q.0 == i) { "捨てた" } else { "なし" }, FRAME); continue; }
         right(cv, x + 27, yy, &t!("残{0}", format!("{:3}", m.ammo[i])), if on { TEXT } else { DIM });
         cv.put(x + 29, yy, d.note, DIM, None);
     }
@@ -402,14 +413,14 @@ pub fn power(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
     let row = |cv: &mut Canvas, i: i32, n: &str, v: f64, max: f64, s: String, c: Rgb| { cv.put(x + 2, y + i, n, TEXT, None); cv.bar(x + 11, y + i, b, (v / max) as f32, c, None); right(cv, x + w - 2, y + i, &s, c); };
     row(cv, 1, "発電", p.supply, SUPPLY_MAX, format!("{:4.0} kW", p.supply), GREEN);
     row(cv, 2, "負荷", p.demand, SUPPLY_MAX, format!("{:4.0} kW", p.demand), if p.demand > p.supply + 60.0 { CAUTION } else { GREEN });
-    row(cv, 3, "蓄電", p.battery, BATTERY_MAX, format!("{:4.1} MJ", p.battery), if p.battery < 15.0 { WARN } else { GREEN });
+    row(cv, 3, "電池", p.battery, BATTERY_MAX, format!("{:4.1} MJ", p.battery), if p.battery < 15.0 { WARN } else { GREEN });
     let net = p.supply - p.demand;
-    let k = cv.put(x + 2, y + 4, if p.lights { "灯火 点" } else { "灯火 消" }, if p.lights { TEXT } else { DIM }, None);
-    let k = cv.put(k + 2, y + 4, if !p.bus[2] { "測距 切" } else if p.active { "測距 能動" } else { "測距 受動" }, if p.active && p.bus[2] { TEXT } else { DIM }, None);
+    let k = cv.put(x + 2, y + 4, if p.lights { "ライト 点" } else { "ライト 消" }, if p.lights { TEXT } else { DIM }, None);
+    let k = cv.put(k + 2, y + 4, if !p.bus[2] { "スキャン 切" } else if p.active { "スキャン 動作中" } else { "スキャン 休止中" }, if p.active && p.bus[2] { TEXT } else { DIM }, None);
     cv.put(k + 2, y + 4, &format!("{net:+.0} kW"), if net < -60.0 { CAUTION } else { DIM }, None);
     let f = p.freed();
     cv.put(x + 2, y + 5, &if p.boost { t!("[O] 浮いた {0}kW を脚へ +{1}%", format!("{:.0}", f), format!("{:.0}", f / 9.0)) } else { t!("[O] 浮いた {0}kW は節約中", format!("{:.0}", f)) }, if p.boost { CMD } else { DIM }, None);
-    for (i, (n, v)) in [("A 脚", p.legs_kw), ("B 火器", p.turret_kw), ("C センサ", p.sensor_kw), ("D 冷却", p.cool_kw)].iter().enumerate() {
+    for (i, (n, v)) in [("A 脚", p.legs_kw), ("B 武器", p.turret_kw), ("C センサー", p.sensor_kw), ("D 冷却", p.cool_kw)].iter().enumerate() {
         let yy = y + 6 + i as i32;
         cv.put(x + 2, yy, n, TEXT, None);
         cv.put(x + 12, yy, if p.bus[i] { " ON " } else { " OFF" }, BG, Some(if p.bus[i] { GREEN } else { WARN }));
@@ -429,8 +440,8 @@ pub fn thermal(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
         cv.bar(x + 11, yy, w - 26, (v / full) as f32, c, Some((max / full) as f32));
         right(cv, x + w - 2, yy, &t!("{0} °C{1}", format!("{:.0}", v), (if *v > *warn { "!" } else { " " })), c);
     }
-    let k = cv.put(x + 2, y + 7, &t!("放熱器 {0}", (if p.radiator { "開" } else { "閉" })), if p.radiator { CMD } else { DIM }, None);
-    cv.put(k + 2, y + 7, if p.radiator { "冷却100% 敵に見つかりやすい" } else { "冷却45% 敵に見つかりにくい" }, DIM, None);
+    let k = cv.put(x + 2, y + 7, &t!("ラジエーター {0}", (if p.radiator { "開" } else { "閉" })), if p.radiator { CMD } else { DIM }, None);
+    cv.put(k + 2, y + 7, if p.radiator { "冷却100% 見つかりやすい" } else { "冷却45% 見つかりにくい" }, DIM, None);
     if h > 9 { cv.put(x + 2, y + 8, "膝は120°Cを超えると力が落ちる", if p.knee[1].max(p.knee[0]) > 120.0 { CAUTION } else { DIM }, None); }
 }
 
@@ -445,9 +456,9 @@ pub fn hydraulics(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) 
         cv.put(x + 2, yy, ["A系 左+腕", "B系 右+腰"][k], TEXT, None);
         cv.bar(x + 13, yy, w - 28, (p.press[k] / 35.0) as f32, c, None);
         right(cv, x + w - 2, yy, &format!("{:4.1} MPa", p.press[k]), c);
-        if yy + 1 < y + h - 1 { cv.put(x + 13, yy + 1, &t!("油量 {0}%  {1}", format!("{:3.0}", p.reservoir[k]), (if p.isolated[k] { "隔離中" } else if p.leak[k] > 0.0 { "漏れ" } else { "正常" })), if p.leak[k] > 0.0 { c } else { DIM }, None); }
+        if yy + 1 < y + h - 1 { cv.put(x + 13, yy + 1, &t!("油量 {0}%  {1}", format!("{:3.0}", p.reservoir[k]), (if p.isolated[k] { "遮断中" } else if p.leak[k] > 0.0 { "漏れ" } else { "正常" })), if p.leak[k] > 0.0 { c } else { DIM }, None); }
     }
-    if h > 9 { for (i, s) in fold(tr("隔離すると漏れは止まるが、その側の脚の力は85%になる"), w as usize - 4).iter().take(2).enumerate() { cv.put(x + 2, y + 5 + i as i32, s, DIM, None); } }
+    if h > 9 { for (i, s) in fold(tr("遮断すると漏れは止まるが、その側の脚の力は85%になる"), w as usize - 4).iter().take(2).enumerate() { cv.put(x + 2, y + 5 + i as i32, s, DIM, None); } }
     if h > 12 {
         // 直近60秒の推移
         let (gw, gh) = (w as usize - 4, (h - 10).min(8) as usize);

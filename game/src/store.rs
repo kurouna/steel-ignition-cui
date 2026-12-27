@@ -8,7 +8,7 @@ pub fn path() -> Option<PathBuf> {
     let base = std::env::var("APPDATA").or_else(|_| std::env::var("XDG_CONFIG_HOME")).map(PathBuf::from).or_else(|_| std::env::var("HOME").map(|h| PathBuf::from(h).join(".config"))).ok()?;
     Some(base.join("steel-ignition").join("profile.txt"))
 }
-const NEWER: &str = "記録は新しい版のゲームのもの。この版では上書きしない";
+const NEWER: &str = "記録は新しいバージョンのもの。このバージョンでは上書きしない";
 const BLOCKED: &str = "記録のファイルを読めない。他のソフトが使っている間は保存しない";
 const FAILED: &str = "記録を保存できなかった。次の機会にもう一度試す";
 /// 記録のファイルの状態。「無い」と「いま読めない」を取り違えると、読めなかっただけの記録を消してしまう

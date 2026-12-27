@@ -17,7 +17,7 @@ pub use speaker::Speaker;
 pub enum Cue {
     /// 足が着いた。0 左, 1 右
     Step(u8),
-    /// 主砲 120mm / 75mm、機関砲、発煙弾
+    /// 主砲 120mm / 75mm、機関砲、スモーク弾
     Gun120, Gun75, Burst, Smoke,
     /// 敵の弾が当たった / 外れた
     Struck, NearMiss,
@@ -33,13 +33,13 @@ pub enum Cue {
     Alarm, Caution,
     /// 速度段を上げた / 下げた、踏ん張った
     GearUp, GearDown, Brace,
-    /// 機器の入 / 切、強測距、投棄、容器を抱えた
+    /// 機器の入 / 切、強スキャン、投棄、荷物を抱えた
     On, Off, Ping, Drop, Grab,
     /// 好判断・照準を外した / 道のりの区間を通過
     Cheer, Split,
     /// 期限の最後の10秒、1秒ごと
     Tick,
-    /// 艀に着いた / 帰還 / 未帰還
+    /// 回収船に着いた / 帰還 / 未帰還
     Arrive, Win, Lose,
     /// 画面: 動かす / 決める / 断られた / 起動の1手順
     Move, Select, Refuse, Boot,

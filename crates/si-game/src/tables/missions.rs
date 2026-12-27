@@ -6,9 +6,9 @@ use std::borrow::Cow;
 /// 何をしたら終わりか
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Goal {
-    /// 容器を抱えた状態から艀へ帰る
+    /// 荷物を抱えた状態から回収船へ帰る
     Home,
-    /// 整備と起動から始め、at にある容器を取って帰る
+    /// 整備と起動から始め、at にある荷物を取って帰る
     Fetch { at: [f64; 2] },
 }
 /// 途中の出来事。道のりの割合 at に来たら、表 INCIDENTS の what が起きる
@@ -25,12 +25,12 @@ pub struct Mission {
     pub hint: &'static str,
     pub map: &'static str,
     pub goal: Goal,
-    /// 期限 [秒] と、艀までの距離 [m]
+    /// 期限 [秒] と、回収船までの距離 [m]
     pub limit: f64,
     pub dist: f64,
     pub gust: f64,
     pub mu: f64,
-    /// 測距が霧で戻らない割合
+    /// スキャンが霧で戻らない割合
     pub fog: f64,
     /// これより重いと道全体がたわみ、足場が乱れる [t]
     pub deck: Option<f64>,
@@ -47,7 +47,7 @@ pub struct Mission {
     pub wear: Wear,
     /// 歩行の調整(TUNES)。契約だけが変える
     pub tune: usize,
-    /// 想定する最善の作戦(0 巡航と発煙, 1 軽くして急ぐ, 2 隠れて歩く, 3 先に撃つ)。釣り合いの試験が照合する
+    /// 想定する最善の作戦(0 巡航とスモーク, 1 軽くして急ぐ, 2 隠れて歩く, 3 先に撃つ)。釣り合いの試験が照合する
     pub best: Option<usize>,
     /// ランダム任務の番号と、その中の候補番号。固定の任務は 0
     pub number: u32,
@@ -72,20 +72,20 @@ pub static MISSIONS: [Mission; 5] = [
     Mission { id: Cow::Borrowed("MSN10"), name: "封鎖線の突破", hint: "番犬が道を塞ぐ。見通しがよく、隠れきれない", map: "blockade", limit: 85.0, dist: 150.0, gust: 0.15, mu: 0.48, reload: 8.0, seen: 0.42, fuel: 1.2, smoke: 1,
         foes: Cow::Borrowed(&[Spawn { foe: DOG, place: Place::Block { at: [5.0, 45.0] }, first: 20.0 }]), cues: Cow::Borrowed(&[Cue { at: 0.60, what: "leak_a" }]), best: Some(3), ..BASE },
     // 何もしなくても歩き着く。まず1度帰ってもらうための任務なので、釣り合いの比較には入れない
-    Mission { id: Cow::Borrowed("MSN00"), name: "はじめての帰路", hint: "急がなくていい。艀まで歩き、膝をつけば成功", map: "yard", limit: 100.0, dist: 100.0, gust: 0.15, mu: 0.50, reload: 45.0, smoke: 4,
+    Mission { id: Cow::Borrowed("MSN00"), name: "はじめての帰り道", hint: "急がなくていい。回収船まで歩き、膝をつけば成功", map: "yard", limit: 100.0, dist: 100.0, gust: 0.15, mu: 0.50, reload: 45.0, smoke: 4,
         foes: Cow::Borrowed(&[behind(118.0, 0.0, 30.0)]), wear: Wear { knee: [1.0, 0.85], ..Wear::NEW }, ..BASE },
 ];
 /// 整備と起動から始める通しの任務
-pub static FULL: Mission = Mission { id: Cow::Borrowed("FULL01"), name: "灰浜第三埠頭 全行程", hint: "容器を取りに行き、歩いて帰る。帰り道で追ってくる", goal: Goal::Fetch { at: [-8.0, 262.0] }, limit: 330.0, dist: 262.0, fuel: 1.6, reload: 28.0,
+pub static FULL: Mission = Mission { id: Cow::Borrowed("FULL01"), name: "灰浜第三埠頭 往復", hint: "荷物を取りに行き、歩いて帰る。帰り道で追ってくる", goal: Goal::Fetch { at: [-8.0, 262.0] }, limit: 330.0, dist: 262.0, fuel: 1.6, reload: 28.0,
     foes: Cow::Borrowed(&[Spawn { foe: DOG, place: Place::Block { at: [24.0, 205.0] }, first: 45.0 }]), cues: Cow::Borrowed(&[Cue { at: 0.56, what: "ambush" }, Cue { at: 0.72, what: "shift" }, Cue { at: 0.86, what: "squall" }]), wear: Wear::NEW, ..BASE };
 /// 操縦訓練。敵は撃たず、潮も満ちない
 pub static TRAINING: Mission = Mission { id: Cow::Borrowed("TRAIN"), name: "操作訓練", hint: "敵は撃ってこない。落ち着いてやれ", limit: 760.0, dist: 300.0, fuel: 1.6, shells: 14, smoke: 4,
     foes: Cow::Borrowed(&[Spawn { foe: DOG, place: Place::Block { at: [28.0, 120.0] }, first: 1e9 }]), wear: Wear::NEW, ..BASE };
 
-/// 敵も期限も無い練習。傷んだ機体と容器で歩くかは、始める時に選ぶ
+/// 敵も期限も無い練習。傷んだ機体と荷物で歩くかは、始める時に選ぶ
 pub static RIDE: Mission = Mission { id: Cow::Borrowed("RIDE"), name: "フリーライド", hint: "敵も期限も無い。好きなだけ歩き、撃ち、倒れていい", limit: 600.0, dist: 200.0, fuel: 1.6, shells: 14, smoke: 4, ..BASE };
 
-/// 契約。帰路を何本か続け、損傷と修理予算を持ち越す
+/// 契約。帰り道を何本か続け、損傷と修理予算を持ち越す
 pub struct ContractDef {
     pub id: &'static str, pub name: &'static str,
     /// 1本ごとの行き先の候補(任務の id)

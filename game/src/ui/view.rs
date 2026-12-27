@@ -1,4 +1,4 @@
-//! 前方センサ。点群と記号と文字札だけで外を見せる。
+//! 前方センサー。点群と記号と文字札だけで外を見せる。
 use super::{cockpit::sides, *};
 use crate::app::Opts;
 use si_game::{action::Sensor, coach, foe::*, forecast::What, recorder::*, run::wrap, tables::*};
@@ -33,7 +33,7 @@ fn echo_color(g: &Session, p: [f32; 3], born: f32, ht: f32, ground: bool, d: f32
 
 pub fn view(cv: &mut Canvas, g: &Session, o: &Opts, x: i32, y: i32, w: i32, h: i32) {
     let (r, m) = (&g.run, &g.run.mech);
-    let title = match r.sensor { Sensor::Fusion => "FWD SENSOR  融合", Sensor::Lidar => "FWD SENSOR  LIDAR 距離色", Sensor::Thermal => "FWD SENSOR  赤外" };
+    let title = match r.sensor { Sensor::Fusion => "FWD SENSOR  総合", Sensor::Lidar => "FWD SENSOR  LIDAR 距離色", Sensor::Thermal => "FWD SENSOR  赤外線" };
     cv.panel(x, y, w, h, title, if r.sensor == Sensor::Thermal { CAUTION } else { GREEN });
     let (vx, vy, vw, vh) = (x + 1, y + 1, w - 2, h - 2);
     let cam = g.cam(1.2);
@@ -60,6 +60,9 @@ pub fn view(cv: &mut Canvas, g: &Session, o: &Opts, x: i32, y: i32, w: i32, h: i
         let q = [[z.lo[0], z.lo[1]], [z.hi[0], z.lo[1]], [z.hi[0], z.hi[1]], [z.lo[0], z.hi[1]]].map(|p| [p[0] as f32, p[1] as f32, 0.05]);
         for i in 0..4 { v.line(q[i], q[(i + 1) % 4], c, false); }
     }
+    // 目的地には光の柱を立てる。建物の向こうでも見える
+    let goal = (!r.calm && !r.down()).then(|| r.goal());
+    if let Some((q, _)) = goal { for dx in [-0.15, 0.0, 0.15] { v.line([(q[0] + dx) as f32, q[1] as f32, 0.0], [(q[0] + dx) as f32, q[1] as f32, 15.0], GREEN, false); } }
     v.blit(cv, vx, vy, BG, o.blocks);
     let at = |p: [f32; 3]| v.project(p).filter(|q| q.0 > 2.0 && q.1 > 2.0 && q.0 < vw as f32 - 3.0 && q.1 < vh as f32 - 2.0).map(|q| (vx + q.0 as i32, vy + q.1 as i32, q.2));
     if r.down() { recovery(cv, g, vx, vy, vw, vh); return; }
@@ -71,6 +74,13 @@ pub fn view(cv: &mut Canvas, g: &Session, o: &Opts, x: i32, y: i32, w: i32, h: i
     // 照準と、狙っている敵の札の場所は空けておく
     let mut used: Vec<(i32, i32, i32)> = (-1..=1).map(|i| (vy + vh / 2 + i, vx + vw / 2 - 6, vx + vw / 2 + 6)).collect();
     if let Some((a, b, _)) = r.foe().and_then(|e| at([e.p[0] as f32, e.p[1] as f32, 3.4])) { for i in -3..=3 { used.push((b + i, a - 8, a + 36)); } }
+    let port = tr(if r.fetched { "▣ 回収船" } else { "■ 荷物" });
+    if let Some((a, b, _)) = goal.and_then(|(q, _)| at([q[0] as f32, q[1] as f32, 15.0])) {
+        let b = if (a - vx - vw / 2).abs() < 14 { (b - 1).min(vy + vh / 2 - 4) } else { b - 1 }.max(vy + 5);
+        let a = (a - sw(port) as i32 / 2).clamp(vx + 1, vx + vw - 2 - sw(port) as i32);
+        cv.put(a, b, port, GREEN, None);
+        used.push((b, a, a + sw(port) as i32));
+    }
     for (d, t) in tags {
         let Some((a, b, _)) = at(t.p) else { continue };
         let s = t!("{0} {1}m", t.name, format!("{:.0}", d));
@@ -104,12 +114,23 @@ pub fn view(cv: &mut Canvas, g: &Session, o: &Opts, x: i32, y: i32, w: i32, h: i
     if !r.calm {
         let (p, d) = r.goal();
         let to = sub(p, m.st.c);
-        let s = t!(if r.fetched { "▣ 艀 {0}m" } else { "■ 容器 {0}m" }, format!("{d:.0}"));
-        let sn = sw(&s) as i32;
-        match rel(to[0].atan2(to[1])) {
-            Some(px) => { cv.put((px - sn / 2).clamp(vx + 1, vx + vw - sn - 1), vy + 3, &s, GREEN, None); }
-            None if wrap(to[0].atan2(to[1]) - yaw) < 0.0 => { cv.put(vx + 1, vy + 3, &format!("◀◀ {s}"), GREEN, None); }
-            None => { cv.put(vx + vw - sn - 4, vy + 3, &format!("{s} ▶▶"), GREEN, None); }
+        let dir = to[0].atan2(to[1]);
+        let off = wrap(dir - r.hdg);
+        let s = t!(if r.fetched { " ▣ 回収船まで あと {0}m " } else { " ■ 荷物まで あと {0}m " }, format!("{d:.0}"));
+        // 曲がる向きは、機体が進む方位から測る。押すキーと同じになる
+        let turn = format!("{:.0}", off.abs().to_degrees());
+        let side = if d < si_game::run::PORT { "すぐそば".to_string() } else if off.abs() < 0.07 { "正面".to_string() } else if off > 0.0 { t!("右へ {0}° [D]", turn) } else { t!("左へ {0}° [A]", turn) };
+        let v = m.st.speed();
+        let eta = if v > 0.8 && off.abs() < 1.0 { t!("約{0}秒", format!("{:.0}", d / v)) } else { String::new() };
+        let n = (sw(&s) + sw(tr(&side)) + sw(&eta)) as i32 + 4;
+        let k = cv.put(vx + vw / 2 - n / 2, vy + 3, &s, BG, Some(GREEN));
+        let k = cv.put(k + 2, vy + 3, &side, if off.abs() < 0.07 { GREEN } else { CMD }, None);
+        cv.put(k + 2, vy + 3, &eta, DIM, None);
+        match rel(dir) {
+            // 正面に近く、脚の向きの印と重なる時は、帯の「正面」に任せる
+            Some(px) => if rel(m.st.yaw).is_none_or(|q| !(q - 2..=q + 6).contains(&px)) { cv.put(px, vy + 2, "▣", GREEN, None); },
+            None if wrap(dir - yaw) < 0.0 => { cv.put(vx + 1, vy + 3, "◀◀ ▣", GREEN, None); }
+            None => { cv.put(vx + vw - 6, vy + 3, "▣ ▶▶", GREEN, None); }
         }
     }
     // 仰角と水平線
@@ -148,8 +169,8 @@ pub fn view(cv: &mut Canvas, g: &Session, o: &Opts, x: i32, y: i32, w: i32, h: i
                 match r.why_not() { Some((why, fix)) => vec![(i18n::say(&why), CAUTION), (fix.to_string(), CMD)], None => vec![(t!("狙い {0}  命中 {1}%", (e.def.parts[r.part].name), r.hit_rate(r.part).map_or("--".into(), |p| format!("{:.0}", p * 100.0))), TEXT)] }];
             let left = e.fire_at - r.t;
             if e.can_fire() && !r.calm {
-                tag.push(vec![if e.track < LOCK { (t!("敵の捕捉 {0}%  照準できない", format!("{:.0}", e.track * 100.0)), GREEN) }
-                    else if left > AIM { (t!("敵の捕捉 {0}%  装填 {1}秒", format!("{:.0}", e.track * 100.0), format!("{:.0}", left - AIM)), DIM) }
+                tag.push(vec![if e.track < LOCK { (t!("敵のロック {0}%  照準できない", format!("{:.0}", e.track * 100.0)), GREEN) }
+                    else if left > AIM { (t!("敵のロック {0}%  装填 {1}秒", format!("{:.0}", e.track * 100.0), format!("{:.0}", left - AIM)), DIM) }
                     else { (t!("狙われている {0}秒", format!("{:.1}", left.max(0.0))), WARN) }]);
             }
             let tw = tag.iter().map(|l| l.iter().map(|q| sw(tr(&q.0)) as i32 + 2).sum::<i32>()).max().unwrap_or(0);
@@ -161,7 +182,7 @@ pub fn view(cv: &mut Canvas, g: &Session, o: &Opts, x: i32, y: i32, w: i32, h: i
         }
     }
     // 照準の近くに「撃った結果」を先に出す
-    // 発煙弾には反動が無いので出さない
+    // スモーク弾には反動が無いので出さない
     if r.recoil().is_some() {
         let (t, rc) = risk(g.ahead.p(What::Fire));
         let s = t!(" 今撃つと転倒 {0}% ", t);
@@ -180,7 +201,7 @@ pub fn view(cv: &mut Canvas, g: &Session, o: &Opts, x: i32, y: i32, w: i32, h: i
     if let Some(q) = &g.rec.cheer {
         let s = t!("   {0}   ", i18n::say(&q.msg));
         let n = sw(&s) as i32;
-        let c = if q.lv == Lv::Good { GREEN } else { CMD };
+        let c = match q.lv { Lv::Good => GREEN, Lv::Caution => CAUTION, _ => CMD };
         cv.fill(cx - n / 2, vy + 8, n, 3, c);
         cv.put(cx - n / 2, vy + 9, &s, BG, Some(c));
     }
@@ -196,11 +217,11 @@ fn recovery(cv: &mut Canvas, g: &Session, vx: i32, vy: i32, vw: i32, vh: i32) {
     let (r, m) = (&g.run, &g.run.mech);
     let (w, h) = (88.min(vw - 2), 22);
     let (x, y) = (vx + (vw - w) / 2, vy + ((vh - h) / 2).max(0));
-    cv.panel(x, y, w, h, "RECOVERY  起立手順", WARN);
+    cv.panel(x, y, w, h, "RECOVERY  起き上がる手順", WARN);
     let (dn, up) = sides(r);
     cv.put(x + 4, y + 2, &t!("{0}側面を下にして停止", dn), TEXT, None);
     // 下敷きの腕は使えない。上になった側の腕を前へ回して支える
-    let st = [if m.carry { "容器を放し、武器を畳む".to_string() } else { "武器を畳む".to_string() }, t!("{0}腕を前へ回し、地面につく", up), t!("{0}脚を引き寄せる", up), t!("押し上げ、{0}腕を抜く", dn)];
+    let st = [if m.carry { "荷物を放し、武器をたたむ".to_string() } else { "武器をたたむ".to_string() }, t!("{0}腕を前へ回し、地面につく", up), t!("{0}脚を引き寄せる", up), t!("押し上げ、{0}腕を抜く", dn)];
     let key = ["[F]", "[J] 3回", "[K]", "[Space]"];
     let step = r.recover as usize;
     for i in 0..4 {
@@ -216,8 +237,8 @@ fn recovery(cv: &mut Canvas, g: &Session, vx: i32, vy: i32, vw: i32, vh: i32) {
     let c = if p < LIFT { WARN } else { GREEN };
     cv.put(x + 4, y + 13, ["作動油圧 A系", "作動油圧 B系"][k], DIM, None);
     cv.bar(x + 20, y + 13, 23, (p / 35.0) as f32, c, Some(0.6));
-    cv.put(x + 46, y + 13, &t!("{0} MPa  (起立に {1} 必要)", format!("{p:.1}"), format!("{LIFT:.0}")), if p < LIFT { WARN } else { TEXT }, None);
-    if p < LIFT { cv.put(x + 4, y + 14, "圧が足りない。[I] で隔離を戻すか、昇圧を待つ", CAUTION, None); }
+    cv.put(x + 46, y + 13, &t!("{0} MPa  ({1} 必要)", format!("{p:.1}"), format!("{LIFT:.0}")), if p < LIFT { WARN } else { TEXT }, None);
+    if p < LIFT { cv.put(x + 4, y + 14, "圧が足りない。[I] で遮断を戻すか、圧が上がるのを待つ", CAUTION, None); }
     // 倒れた直後に、何が悪かったかを短く伝える
     if let (Some(a), Some(b)) = (g.ahead.redo.first(), g.ahead.redo.get(2)) {
         cv.put(x + 4, y + 16, &t!("3秒前の時点の転倒率: そのまま {0}%", (risk(a.1).0)), CAUTION, None);

@@ -27,7 +27,7 @@ pub fn draw(cv: &mut Canvas, a: &App, s: &Hangar) {
     cv.put(x + 1, y + 1, "t", TEXT, None);
     let kpa = t * 9.81 / 1.9;
     let kw = 0.4 * t * 9.81 * 3.2 + 200.0;
-    for (i, (n, v, max, s)) in [("片足の接地圧", kpa, 180.0, format!("{kpa:4.0} kPa")), ("容器を抱えた重量", t + CARGO_T, 32.0, format!("{:4.1} t", t + CARGO_T)), ("巡航の消費電力", kw, 700.0, format!("{kw:4.0} kW"))].iter().enumerate() {
+    for (i, (n, v, max, s)) in [("片足の接地圧", kpa, 180.0, format!("{kpa:4.0} kPa")), ("荷物を抱えた重量", t + CARGO_T, 32.0, format!("{:4.1} t", t + CARGO_T)), ("巡航の消費電力", kw, 700.0, format!("{kw:4.0} kW"))].iter().enumerate() {
         let yy = y + 4 + i as i32 * 2;
         cv.put(3, yy, n, TEXT, None);
         cv.bar(22, yy, aw - 38, (v / max) as f32, GREEN, None);
@@ -37,7 +37,7 @@ pub fn draw(cv: &mut Canvas, a: &App, s: &Hangar) {
     // 中: 装備を変えると先読みが変わる
     let bx = 2 + aw;
     cv.panel(bx, 2, bw, ph, "FORESIGHT  右膝をやられた後に、横を撃つと", CMD);
-    for (i, n) in ["巡航 3.2 m/s", "速歩 4.0 m/s", "停止して踏ん張り"].iter().enumerate() {
+    for (i, n) in ["巡航 3.2 m/s", "早足 4.0 m/s", "停止して踏ん張り"].iter().enumerate() {
         let y = 4 + i as i32 * 12;
         cv.put(bx + 3, y, n, TEXT, None);
         cv.put(bx + 3, y + 2, "転倒", DIM, None);
@@ -65,11 +65,11 @@ pub fn draw(cv: &mut Canvas, a: &App, s: &Hangar) {
     }
     let cx = bx + bw + 1;
     cv.panel(cx, 2, w - cx - 1, ph, &t!("BRIEFING  {0} {1}", FULL.id, FULL.name), GREEN);
-    let brief: [(i32, String, Rgb); 17] = [(0, "2084年11月、封鎖区・灰浜。夜、雨。".into(), TEXT), (2, "岸壁に残された演算記録の容器(1.8t)を回収する。".into(), TEXT), (3, "警備機「番犬」がいる。止まれなくなった機械だ。".into(), TEXT),
-        (5, "1. 冷間起動    系統を順に立ち上げる".into(), TEXT), (6, "2. 岸壁を歩く  速度段と方位だけで進む".into(), TEXT), (7, "3. 接敵        撃つか、隠れて抜けるか".into(), TEXT), (8, "4. 回収        止まって [K]。重心が左へ偏る".into(), TEXT), (9, "5. 帰還        潮が満ちる前に艀へ".into(), TEXT),
+    let brief: [(i32, String, Rgb); 17] = [(0, "2084年11月、封鎖区・灰浜。夜、雨。".into(), TEXT), (2, "岸壁に残された演算記録の入った荷物(1.8t)を回収する。".into(), TEXT), (3, "警備機「番犬」がいる。止まれなくなった機械だ。".into(), TEXT),
+        (5, "1. 起動        系統を順に立ち上げる".into(), TEXT), (6, "2. 岸壁を歩く  速さと向きだけで進む".into(), TEXT), (7, "3. 接敵        撃つか、隠れて抜けるか".into(), TEXT), (8, "4. 回収        止まって [K]。重心が左へ偏る".into(), TEXT), (9, "5. 帰還        潮が満ちる前に回収船へ".into(), TEXT),
         (11, "成功条件は、機体が自分の脚で帰ること。".into(), CAUTION), (13, t!("報酬 {0}   期限内 +{1}   期限 {2}", num(score::PAY), num(score::ONTIME), (clock(FULL.limit))), GREEN), (14, "控除 弾薬・燃料・修理費".into(), TEXT),
-        (16, "整備記録".into(), DIM), (17, "右膝シリンダ  交換済み 運転0.4h".into(), TEXT), (18, "頭部センサ    清掃済み".into(), TEXT), (19, "B系配管       継手に滲み".into(), CAUTION),
-        (21, "増加装甲は被弾の揺れと損傷を減らす。重くはなる。".into(), DIM), (22, "右腕の主砲は、左で抱える容器と釣り合う重りにもなる。".into(), DIM)];
+        (16, "整備記録".into(), DIM), (17, "右膝シリンダ  交換済み 運転0.4h".into(), TEXT), (18, "頭部センサー    清掃済み".into(), TEXT), (19, "B系配管       つなぎ目から油にじみ".into(), CAUTION),
+        (21, "増加装甲は被弾の揺れと損傷を減らす。重くはなる。".into(), DIM), (22, "右腕の主砲は、左で抱える荷物と釣り合う重りにもなる。".into(), DIM)];
     for (i, s, c) in brief { cv.put(cx + 3, 4 + i, &clip(tr(&s), (w - cx - 7) as usize), c, None); }
     cv.put(1, h - 1, "↑↓ 項目   ←→ 変更   Enter 起動手順へ   H 操作一覧   Esc 停止", DIM, None);
 }
@@ -94,8 +94,8 @@ fn route(cv: &mut Canvas, m: &Mission, x: i32, y: i32, w: i32, h: i32) {
     for i in 0..90 { if i % 3 != 0 { let q = |t: f32| p(goal[0] * t, goal[1] * t); d.line(q(i as f32 / 90.0), q((i as f32 + 0.7) / 90.0), GREEN); } }
     d.blit(cv, x + 1, y + 1);
     let mut lb = |e: f32, n: f32, s: &str, c: Rgb| { let q = p(e, n); cv.put(x + 1 + (q.0 / 2.0) as i32, y + 1 + (q.1 / 4.0) as i32, s, c, None); };
-    lb(0.0, -14.0, "▲ 艀", CMD);
-    lb(goal[0], goal[1], "■ 容器", CAUTION);
+    lb(0.0, -14.0, "▲ 回収船", CMD);
+    lb(goal[0], goal[1], "■ 荷物", CAUTION);
     for (i, f) in m.foes.iter().enumerate() { if let Place::Block { at } = f.place { lb(at[0] as f32, at[1] as f32, &t!("◆ T{0} {1}", (i + 1), get(FOES, f.foe).name), ENEMY); } }
     if map.shore_x < 80.0 { lb(map.shore_x + 6.0, far * 0.7, "海", CMD); }
 }

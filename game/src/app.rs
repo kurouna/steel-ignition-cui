@@ -2,7 +2,7 @@
 use crate::{bench::Bench, command::{self, Parsed}, i18n, keys::{self, Do, Ui}, session::{Kind, Session}, sound, store};
 use crossterm::event::{KeyCode::{self, *}, KeyEvent, KeyModifiers};
 use si_audio::{Bed, Cue};
-use si_game::{action::*, bot::Pilot, contract::*, forecast::*, mech::*, profile::*, random, replay::Replay, tables::*, training::STEPS};
+use si_game::{action::*, bot::Pilot, contract::*, forecast::*, mech::*, profile::*, random, replay::*, tables::*, training::STEPS};
 
 /// タイトルの項目。任務と契約は表から並ぶ
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -31,7 +31,7 @@ pub enum Scene { Title, Hangar(Hangar), Boot(usize), Play(Cockpit), Shop(Shop), 
     Review { peek: bool } }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Overlay { None, Help, Pause { sos: bool }, Ime, /// 出発前の説明
-    Brief, Setup(usize), /// リプレイの符号を貼る
+    Brief, Setup(usize), /// リプレイコードを貼る
     Paste }
 /// 設定の行。言語・音・次の一手
 pub const SETUP: usize = 3;
@@ -54,7 +54,7 @@ pub struct App {
     /// 貼り付け中の文字と、前に貼った物が読めなかった理由
     pub paste: String,
     pub trouble: Option<&'static str>,
-    /// フリーライドを、傷んだ機体と容器で始めるか
+    /// フリーライドを、傷んだ機体と荷物で始めるか
     pub hurt: bool,
     pub opts: Opts,
     pub overlay: Overlay,
@@ -67,9 +67,13 @@ pub struct App {
     pub quit: bool,
     cues: Vec<Cue>,
     bed: Bed,
+    /// 途中の1本を最後に控えてからの秒
+    kept: f64,
 }
 /// 操縦席に入ってから、記録を終えて検証画面へ移るまでの間 [秒]
-const LINGER: [f64; 2] = [2.6, 2.4];
+const LINGER: [f64; 2] = [2.6, 2.8];
+/// 窓をいきなり閉じられても続けられるよう、途中の1本を控える間 [秒]
+const KEEP: f64 = 10.0;
 /// 行き先を比べる時に使う、修理画面の場面の番号
 pub const WAYS: [usize; 3] = [0, 1, 3];
 /// 検証画面で、得点を1項目ずつ出す間 [秒]
@@ -80,10 +84,17 @@ impl App {
         let profile = store.load();
         // 初めての人には訓練を、次に最初の1本を、帰れた人には契約を先に勧める
         let next = |i: &Item| match i { Item::Training => !profile.trained, Item::Solo(_) => profile.scores.is_empty(), Item::Contract(_) => true, _ => false };
-        let menu = menu().iter().position(next).unwrap_or(0);
+        // 途中の任務があれば、それを選んでおく
+        let (mut at, mut seed) = (menu().iter().position(next).unwrap_or(0), 1);
+        if let Some(p) = profile.parked.last() {
+            let i = menu().into_iter().position(|i| match i { Item::Contract(k) => CONTRACTS[k].id == p.key, Item::Full => FULL.id == p.key, Item::Solo(k) => MISSIONS[k].id == p.key, Item::Random => p.key.starts_with('#'), _ => false });
+            if let Some(i) = i { at = i; seed = p.key.trim_start_matches('#').parse().unwrap_or(1); }
+        }
         let notice = store.trouble().map(|s| (8.0, s.to_string()));
-        App { scene: Scene::Title, menu, play: None, profile, store, seed: 1, day: 0, paste: String::new(), trouble: None, hurt: false, opts: Opts { diag: false, blocks: false, slow: true, page: 0 }, overlay: Overlay::None, notice, t: 0.0, meter: Meter::default(), bench: Bench::new(oracle()), oracle, quit: false, cues: vec![], bed: Bed::default() }
+        App { scene: Scene::Title, menu: at, play: None, profile, store, seed, day: 0, paste: String::new(), trouble: None, hurt: false, opts: Opts { diag: false, blocks: false, slow: true, page: 0 }, overlay: Overlay::None, notice, t: 0.0, meter: Meter::default(), bench: Bench::new(oracle()), oracle, quit: false, cues: vec![], bed: Bed::default(), kept: 0.0 }
     }
+    /// 起動した時に、ランダム任務の番号を新しくする。途中のランダム任務があれば、その番号のまま待つ
+    pub fn deal(&mut self, seed: u32) { if !self.profile.parked.last().is_some_and(|p| p.key.starts_with('#')) { self.seed = seed; } }
     /// 言語: 利用者が選んだもの、無ければ OS の表示言語
     pub fn pick_language(&self) { let l = &self.profile.lang; i18n::set(i18n::find(&if l.is_empty() { i18n::system_locale() } else { l.clone() })); }
     /// 溜まった音を取り出す。音を切っていれば何も鳴らない
@@ -95,7 +106,7 @@ impl App {
     /// 書けなければ知らせる。ほかの知らせに隠れないよう、いつも最後に呼ぶ
     fn save(&mut self) -> bool {
         let r = self.store.save(&self.profile);
-        match r { Ok(()) => self.profile.held = false, Err(s) => self.notice = Some((8.0, s.into())) }
+        match r { Ok(()) => self.profile.settled(), Err(s) => self.notice = Some((8.0, s.into())) }
         r.is_ok()
     }
     fn go(&mut self, s: Scene) { self.scene = s; self.t = 0.0; self.overlay = Overlay::None; }
@@ -113,8 +124,40 @@ impl App {
         self.overlay = Overlay::None;
         if s.contract() { self.profile.held = true; if let Some(c) = &mut self.profile.ongoing { c.depart(); } self.save(); }
     }
-    /// 契約の出撃を途中で抜けた
-    fn walk_out(&mut self) { if self.breaks_contract() { self.profile.held = true; if let Some(c) = &mut self.profile.ongoing { c.interrupt(); } self.save(); } }
+    /// いま遊んでいる1本の鍵。続きを残せない物は None
+    fn key_of(&self) -> Option<String> {
+        let s = self.play.as_ref()?;
+        match s.kind { Kind::Solo => Some(s.run.m.id.to_string()), Kind::Contract => self.profile.ongoing.as_ref().map(|c| c.def.id.to_string()), _ => None }
+    }
+    /// 抜けても、同じ所から続けられるか
+    pub fn can_park(&self) -> bool { self.play.as_ref().is_some_and(|s| s.launched && !s.run.over()) && self.key_of().is_some() }
+    /// 途中の1本を控えて書く。始めたばかりの単発は、残すほどの続きが無い
+    fn park(&mut self) -> bool {
+        self.kept = 0.0;
+        if !self.can_park() { return false; }
+        let (Some(k), Some(s)) = (self.key_of(), &self.play) else { return false };
+        if s.kind == Kind::Solo && s.run.t < 3.0 { return false; }
+        let Some(p) = Parked::of(&k, s.day.clone(), &s.run, s.kit, s.seed, &s.tape, s.ticks) else { return false };
+        self.profile.park(p);
+        true
+    }
+    /// 止める。閉じられてもよいよう、ここまでを控える
+    fn hold(&mut self) { self.overlay = Overlay::Pause { sos: false }; if self.park() { self.save(); } }
+    /// 控えた所から続ける。動き出す前に、一度止めて見せる
+    fn unpark(&mut self, key: &str) -> bool {
+        let Some(p) = self.profile.parked(key).cloned() else { return false };
+        let deal = self.profile.ongoing.as_ref().filter(|c| c.def.id == key);
+        let (kind, m) = match deal { Some(c) => (Kind::Contract, c.options().iter().position(|o| *o == p.run.id).and_then(|i| c.mission(i))), None => (Kind::Solo, p.run.mission()) };
+        if let Some(m) = m {
+            let mut s = Session::new(kind, &m, p.run.kit, p.run.seed, &self.profile, (self.oracle)());
+            if s.restore(&p) { self.play = Some(s); self.go(Scene::Play(Cockpit::default())); self.overlay = Overlay::Pause { sos: false }; self.kept = 0.0; return true; }
+        }
+        self.profile.unpark(key);
+        self.notice = Some((6.0, "途中の記録を再現できなかった。最初から始める".into()));
+        false
+    }
+    /// 記録の鍵。記録を残さない項目は None
+    pub fn code(&self, i: Item) -> Option<String> { match i { Item::Full => Some(FULL.id.to_string()), Item::Solo(k) => Some(MISSIONS[k].id.to_string()), Item::Random => Some(format!("#{:05}", self.seed)), Item::Daily => Some(format!("#{:05}", daily(self.day))), _ => None } }
 
     // ───────── 任務の始まりと終わり ─────────
 
@@ -149,14 +192,21 @@ impl App {
         self.notice = Some((6.0, t!("目標 {0}点  TIME {1}", p.points, format!("{}:{:05.2}", (s / 60.0) as i32, s % 60.0))));
     }
     pub fn choose(&mut self, i: Item) {
+        if let Some(k) = self.code(i) { if self.unpark(&k) { return; } }
+        let trouble = self.notice.take();
+        self.start(i);
+        if self.notice.is_none() { self.notice = trouble; }
+    }
+    fn start(&mut self, i: Item) {
         match i {
             Item::Training => self.begin(Kind::Training, &TRAINING, None, 1),
             Item::Ride => { let m = Mission { wear: if self.hurt { Wear::HURT } else { Wear::NEW }, ..RIDE.clone() }; self.begin(Kind::Ride, &m, None, 1); }
             Item::Contract(k) => {
                 // 別の窓で進んでいれば、その続きから始める
-                if !self.profile.held { let p = self.store.load(); if self.store.trouble().is_none() { self.profile.ongoing = p.ongoing; } }
+                if !self.profile.held { let p = self.store.load(); if self.store.trouble().is_none() { self.profile.ongoing = p.ongoing; self.profile.sync(p.parked); } }
                 if self.profile.ongoing.as_ref().is_none_or(|c| c.def.id != CONTRACTS[k].id) { self.profile.ongoing = Some(Contract::new(&CONTRACTS[k])); }
-                // 出撃中のまま窓を閉じていた
+                if self.profile.ongoing.as_ref().is_some_and(|c| c.out) && self.unpark(CONTRACTS[k].id) { return; }
+                // 出撃中のまま閉じていて、続きも残っていない
                 if let Some(c) = self.profile.ongoing.as_mut().filter(|c| c.out) { c.interrupt(); self.profile.held = true; self.tell(t!("前回の出撃は中断。出撃前から続ける(契約の得点 -{0})", BREAK)); self.save(); }
                 let n = self.notice.take();
                 self.shop();
@@ -178,6 +228,8 @@ impl App {
     fn settle(&mut self) {
         let Some(s) = self.play.as_mut().filter(|s| s.run.over() && !s.settled) else { return };
         s.settled = true;
+        if let Some(k) = self.key_of() { self.profile.unpark(&k); }
+        let Some(s) = self.play.as_mut() else { return };
         match s.kind {
             Kind::Solo => s.fresh = self.profile.record(&s.run),
             Kind::Contract => if let Some(mut c) = self.profile.ongoing.take() { self.profile.held = true; c.settle(&s.run); if c.over() { s.fresh.score = self.profile.record_tour(&c); } self.profile.ongoing = Some(c); },
@@ -224,12 +276,16 @@ impl App {
         let slow = self.slowed();
         match &mut self.scene {
             Scene::Play(c) => {
-                // 命令行の返答は数秒で消す。古い返答は嘘になる
+                // コマンド欄の返答は数秒で消す。古い返答は嘘になる
                 c.reply_age += dt;
                 if c.reply_age > 4.0 { c.reply.clear(); }
                 let Some(s) = &mut self.play else { return };
                 s.update(dt, slow);
                 self.bed = sound::hear(s, dt, &mut self.cues);
+                self.kept += dt;
+                // 裏で控えるだけなので、書けなくても騒がない
+                if self.kept > KEEP && self.park() && self.store.save(&self.profile).is_ok() { self.profile.settled(); }
+                let Some(s) = &mut self.play else { return };
                 if s.run.over() {
                     let done = s.after > LINGER[s.run.won() as usize];
                     self.settle();
@@ -265,9 +321,9 @@ impl App {
         else if matches!(self.scene, Scene::Boot(_)) && k.code == Enter { self.cues.push(Cue::Boot); }
     }
     pub fn press(&mut self, c: KeyCode) { self.key(KeyEvent::new(c, KeyModifiers::NONE)); }
-    pub fn blur(&mut self) { if matches!(self.scene, Scene::Play(_)) && self.overlay == Overlay::None { self.overlay = Overlay::Pause { sos: false }; } }
+    pub fn blur(&mut self) { if matches!(self.scene, Scene::Play(_)) && self.overlay == Overlay::None { self.hold(); } }
     fn handle(&mut self, k: KeyEvent) {
-        if k.modifiers.contains(KeyModifiers::CONTROL) { if k.code == Char('c') { self.quit = true; } return; }
+        if k.modifiers.contains(KeyModifiers::CONTROL) { if k.code == Char('c') { if self.park() { self.save(); } self.quit = true; } return; }
         // 貼り付けには、大文字も全角も混じる
         if self.overlay == Overlay::Paste { return self.key_paste(k.code); }
         // 全角文字が届いたら日本語入力がONとみなす
@@ -310,8 +366,8 @@ impl App {
         let live = matches!(self.scene, Scene::Play(_));
         match k {
             Esc => self.resume(),
-            Char('q') => { self.walk_out(); self.quit = true; }
-            Char('m') => { self.walk_out(); self.title(); }
+            Char('q') => { if self.park() { self.save(); } self.quit = true; }
+            Char('m') => { if self.park() { self.save(); } self.title(); }
             Char('o') => self.overlay = Overlay::Setup(0),
             Char('r') if live => { self.retry(); }
             // 別のキーで確定する。押しっぱなしでは出さない
@@ -333,8 +389,6 @@ impl App {
             _ => {}
         }
     }
-    /// いま抜けると、契約の出撃を途中で投げ出すことになるか
-    pub fn breaks_contract(&self) -> bool { self.play.as_ref().is_some_and(|s| s.contract() && s.launched && !s.settled) }
     pub fn can_abandon(&self) -> bool { self.play.as_ref().is_some_and(|s| matches!(s.kind, Kind::Solo | Kind::Contract) && !s.run.over()) }
     fn key_title(&mut self, k: KeyCode) {
         let (n, random) = (menu().len(), self.item() == Item::Random);
@@ -417,7 +471,7 @@ impl App {
             Char('p') => self.opts.page = (self.opts.page + 1) % 3,
             Char('r') => { match self.play.as_ref().and_then(|s| s.script.clone()) { Some(p) => { self.watch(p); } None => { self.retry(); } } }
             Char('t') => self.challenge(),
-            Char('c') => if let Some(p) = self.play.as_ref().and_then(|s| s.replay()) { let ok = store::copy(&p.code()); self.tell(if ok && !store::SURE { ASKED } else if ok { "リプレイの符号をコピーした。タイトルの「リプレイを見る」に貼ると再生される" } else { "コピーできなかった" }); },
+            Char('c') => if let Some(p) = self.play.as_ref().and_then(|s| s.replay()) { let ok = store::copy(&p.code()); self.tell(if ok && !store::SURE { ASKED } else if ok { "リプレイコードをコピーした。タイトルの「リプレイを見る」に貼ると再生される" } else { "コピーできなかった" }); },
             Enter | Char(' ') => if self.play.as_ref().is_some_and(|s| s.contract()) && self.profile.ongoing.is_some() { self.play = None; self.shop(); } else { self.title(); },
             _ => {}
         }
@@ -441,7 +495,7 @@ impl App {
             match k {
                 Esc => return,
                 Enter => {
-                    let r = match command::parse(&line, &s.run) { Parsed::Act(a) => command::reply(s.act(a)), Parsed::Say(m) => i18n::tr(&m).to_string(), Parsed::Slow(on) => { self.opts.slow = on; t!("命令中の減速 {0}", (if on { "あり" } else { "なし" })) } };
+                    let r = match command::parse(&line, &s.run) { Parsed::Act(a) => command::reply(s.act(a)), Parsed::Say(m) => i18n::tr(&m).to_string(), Parsed::Slow(on) => { self.opts.slow = on; t!("コマンド入力中の減速 {0}", (if on { "あり" } else { "なし" })) } };
                     (c.reply, c.reply_age) = (r, 0.0);
                     if !line.trim().is_empty() { c.hist.push(line); }
                     return;
@@ -478,7 +532,7 @@ impl App {
                 Ui::Page => self.opts.page = (self.opts.page + 1) % 3,
                 Ui::Coach => { self.set_quiet(!self.profile.quiet); }
                 Ui::Blocks => self.opts.blocks ^= true,
-                Ui::Pause => self.overlay = Overlay::Pause { sos: false },
+                Ui::Pause => self.hold(),
                 Ui::Peek => self.scene = Scene::Review { peek: true },
                 _ => {}
             },
@@ -512,7 +566,7 @@ fn quick(m: &Mission, sec: f64, mut think: impl FnMut(&mut Session)) -> Session 
     while s.run.t < sec && !s.run.over() && !(s.run.down() && !s.ahead.busy() && !s.ahead.redo.is_empty()) { think(&mut s); s.update(0.1, false); }
     s
 }
-/// 転倒の例: 傷んだ膝で「強行」まで上げる
+/// 転倒の例: 傷んだ膝で「全速」まで上げる
 pub fn example_fall() -> Session {
     let m = Mission { limit: 90.0, dist: 180.0, cues: vec![].into(), foes: vec![].into(), ..MISSIONS[0].clone() };
     quick(&m, 80.0, |s| { let g = if s.run.t < 12.0 { 3 } else { 5 }; if s.run.gear != g && !s.run.down() { let _ = s.act(Action::GearTo(g)); } })

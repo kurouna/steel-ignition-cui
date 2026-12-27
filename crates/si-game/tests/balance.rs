@@ -1,7 +1,7 @@
 //! 釣り合い。自動操縦で何百回も通し、いつも同じ手が勝つ・帰れない任務がないかを調べる。
 use si_game::{bot::*, mech::Wear, random, score, tables::*};
 
-const PLANS: [&str; 4] = ["巡航と発煙", "軽くして急ぐ", "隠れて歩く", "先に撃つ"];
+const PLANS: [&str; 4] = ["巡航とスモーク", "軽くして急ぐ", "隠れて歩く", "先に撃つ"];
 fn show(name: &str, t: &[Tally; 4]) {
     print!("{name:8}");
     for (p, x) in PLANS.iter().zip(t) { print!("  {p}: 帰還{:3.0}% {:4.0}点 {:3.0}秒", x.home * 100.0, x.points, x.sec); }

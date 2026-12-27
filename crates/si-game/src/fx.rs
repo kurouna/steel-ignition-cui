@@ -8,13 +8,13 @@ pub enum Fx {
     /// 漏れる量 [L/s] を決め、油量の上限をかける
     Leak { side: Side, rate: f64, cap: f64 },
     Gyro(i32),
-    /// 測距の欠落率を足し引きする。lim の扱いは Knee と同じ
+    /// スキャンの欠け率を足し引きする。lim の扱いは Knee と同じ
     Noise { add: f64, lim: f64 },
     ArmL(bool),
     Arm { slot: usize, on: bool },
     /// 突風を sec 秒だけ強める [m/s²]
     Gust { add: f64, sec: f64 },
-    /// 抱えた容器がずれる [m]
+    /// 抱えた荷物がずれる [m]
     Slip(f64),
     Foe(Spawn),
 }

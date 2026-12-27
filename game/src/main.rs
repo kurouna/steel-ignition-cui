@@ -8,13 +8,14 @@ const USAGE: &str = "STEEL IGNITION
   steel-ignition --shot [options]    draw one screen without a terminal
       --keys <text>                  keys to press first (. waits 1s, ^v<> arrows, \\n Enter, \\e Esc)
       --size <WxH> --lang <code> --seed <n> --svg <file>
+      --paths <n>                    futures per forecast on the way (64). The picture itself uses 1024
   steel-ignition --demo <file>       record a scripted play for tools/record
       --lang <code>
   steel-ignition --version
 
   STEEL_IGNITION_SAVE=<file>         where records are kept";
 
-/// 符号か、符号の入ったファイル
+/// コードか、コードの入ったファイル
 fn replay(a: Option<&String>) -> Result<(), String> {
     i18n::set(i18n::find(&i18n::system_locale()));
     let a = a.ok_or("--replay <code | file>")?;

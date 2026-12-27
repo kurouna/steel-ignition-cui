@@ -8,11 +8,11 @@ use std::sync::OnceLock;
 
 /// 進行の刻み。先読みと同じでなければ予告がずれる
 pub const DT: f64 = si_sim::foresight::DT;
-/// 期限を過ぎてから艀が出るまで [秒]
+/// 期限を過ぎてから回収船が出るまで [秒]
 pub const GRACE: f64 = 60.0;
-/// 艀に着いたとみなす距離 [m]
+/// 回収船に着いたとみなす距離 [m]
 pub const PORT: f64 = 9.0;
-/// 容器に手が届く距離 [m]
+/// 荷物に手が届く距離 [m]
 pub const GRAB: f64 = 6.0;
 
 /// 床の限界を 1t 超えるごとに増える、着地点のばらつき [m]
@@ -26,7 +26,7 @@ pub const QUICK: f64 = 25.0;
 pub enum Loss { Stuck, Left, Power, Quit }
 impl Loss {
     pub fn why(self) -> &'static str {
-        match self { Loss::Stuck => "起き上がれない。姿勢計か油圧が残っていない", Loss::Left => "艀が出た。期限を60秒過ぎた", Loss::Power => "燃料も蓄電も尽きた。もう動けない", Loss::Quit => "救難信号を出し、機体を置いて退いた" }
+        match self { Loss::Stuck => "起き上がれない。ジャイロか油圧が残っていない", Loss::Left => "回収船が出た。期限を60秒過ぎた", Loss::Power => "燃料もバッテリーも尽きた。もう動けない", Loss::Quit => "救難信号を出し、機体を置いて退いた" }
     }
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -64,7 +64,7 @@ pub struct Run {
     ou: V2,
     pub smoke: f64,
     gusts: Vec<(f64, f64)>,
-    /// 発砲で目立っている残り, 強測距の残り秒, 次に使えるまで
+    /// 発砲で目立っている残り, 強スキャンの残り秒, 次に使えるまで
     pub flare: f64,
     pub ping: f64,
     pub ping_wait: f64,
@@ -79,7 +79,7 @@ pub struct Run {
     /// 期限までの残りと、過ぎた秒
     pub left: f64,
     pub late: f64,
-    /// 計時。止まるのは停止中だけで、命令入力の減速中も実時間で進む
+    /// 計時。止まるのは停止中だけで、コマンド入力の減速中も実時間で進む
     pub clock: f64,
     /// 道のりの 1/4, 2/4, 3/4 を通った時刻
     pub splits: [Option<f64>; 3],
@@ -112,7 +112,7 @@ pub struct Run {
     sway_rng: Rng,
 }
 
-/// 弾着の表示に使う、固定の散らばり
+/// 着弾の表示に使う、固定の散らばり
 fn gauss() -> &'static [V2] {
     static G: OnceLock<Vec<V2>> = OnceLock::new();
     G.get_or_init(|| { let mut r = Rng::new(20_84); (0..512).map(|_| [r.n(), r.n()]).collect() })
@@ -132,7 +132,7 @@ impl Run {
         mech.ammo = [m.shells, 180, m.smoke];
         if let Some(k) = kit { k.fit(&mut mech); }
         if homeward {
-            // 帰路は、既に歩いて熱を持った状態から始まる
+            // 帰り道は、既に歩いて熱を持った状態から始まる
             mech.carry = true;
             mech.plant.oil = 92.0;
             mech.plant.knee = [96.0, 101.0];
@@ -152,7 +152,7 @@ impl Run {
             left: m.limit + if kit.is_some_and(|k| k.quick) { QUICK } else { 0.0 }, late: 0.0, clock: 0.0, splits: [None; 3], cargo_at: match m.goal { Goal::Fetch { at } => Some(at), Goal::Home => None }, fetched: homeward, dropped: vec![], used: [0; 3], burnt: 0.0, falls: 0, hits: 0, struck: 0, spotted: false,
             home: false, outcome: None, cues: m.cues.to_vec(), lot: None, start: mech.wear, calm: false, events: vec![], wind: rng(1), dice: rng(2), foe_rng: rng(3), sway_rng: rng(4), m: m.clone(), mech,
         };
-        if homeward { r.say("ARM", Lv::Good, "容器 1.8t 把持。艀まで帰る"); }
+        if homeward { r.say("ARM", Lv::Good, "荷物 1.8t を抱えた。回収船まで帰る"); }
         r.say("OPS", Lv::Radio, m.hint);
         r
     }
@@ -178,7 +178,7 @@ impl Run {
     pub fn part(&self) -> Option<&'static PartDef> { self.foe().and_then(|f| f.def.parts.get(self.part)) }
     /// 溜まった出来事を受け取る
     pub fn drain(&mut self) -> Vec<Event> { std::mem::take(&mut self.events) }
-    /// 平衡計算への指令
+    /// バランス計算への指令
     pub fn cmd(&self) -> Cmd {
         let e = wrap(self.hdg - self.mech.st.yaw);
         let lim = if self.gear == STOP { 0.12 } else { 0.20 };
@@ -195,7 +195,7 @@ impl Run {
             Goal::Fetch { .. } => 0.5 + 0.5 * back,
         }.clamp(0.0, 1.0)
     }
-    /// 手の届く所に落ちている容器
+    /// 手の届く所に落ちている荷物
     pub fn cargo_near(&self) -> Option<V2> { self.cargo_at.filter(|p| len(sub(*p, self.mech.st.c)) < GRAB && !self.mech.carry) }
     /// 次に向かう場所と、そこまでの残り [m]
     pub fn goal(&self) -> (V2, f64) { let p = if self.fetched { [0.0; 2] } else { self.cargo_at.unwrap_or([0.0; 2]) }; (p, len(sub(self.mech.st.c, p))) }
@@ -207,20 +207,20 @@ impl Run {
     fn odds_of(&self, e: &Foe) -> f64 { ((e.track - 0.30) * (1.7 - 0.16 * self.mech.st.speed().abs())).clamp(0.0, 1.0) }
     /// 狙っている敵の弾が当たる割合。狙われていなければ None
     pub fn odds(&self) -> Option<f64> { self.foes.iter().filter(|e| e.can_fire() && e.track >= LOCK && e.fire_at - self.t <= AIM && !self.calm).min_by(|a, b| a.fire_at.total_cmp(&b.fire_at)).map(|e| self.odds_of(e)) }
-    /// 見つかりやすさの内訳: 熱, 灯火, 測距, 動き, 発砲
+    /// 見つかりやすさの内訳: 熱, ライト, スキャン, 動き, 発砲
     pub fn exposure(&self) -> [f64; 5] {
         let p = &self.mech.plant;
         [if p.radiator { 0.26 } else { 0.08 }, if p.lights { 0.14 } else { 0.0 }, (if p.active && p.bus[2] { 0.12 } else { 0.0 }) + if self.ping > 0.0 { 0.35 } else { 0.0 }, 0.06 * self.mech.st.speed().abs(), self.flare]
     }
     pub fn shown(&self) -> f64 { 0.10 + self.m.seen + self.exposure().iter().sum::<f64>() }
-    /// 画面に出す露見と、そのしきい値。機体の側で変えられない分を両方から除くので、内訳を足すと合計になる
+    /// 画面に出す発見度と、そのしきい値。機体の側で変えられない分を両方から除くので、内訳を足すと合計になる
     pub fn showing(&self) -> (f64, f64) { let s: f64 = self.exposure().iter().sum(); (s, LOCK - (self.shown() - s)) }
     /// 作動油が先に尽きる系と、それまでの秒
     pub fn oil_left(&self) -> Option<(usize, f64)> { let p = &self.mech.plant; (0..2).filter(|k| p.leak[*k] > 0.0 && !p.isolated[*k]).map(|k| (k, p.reservoir[k] * 1.8 / p.leak[k])).min_by(|a, b| a.1.total_cmp(&b.1)) }
     pub fn in_smoke(&self) -> bool { self.smoke > 0.0 }
     /// 重心の偏り。荷の重さと、反動や風で押された分(機体座標、m)
     pub fn bias(&self) -> V2 { add(self.mech.env.shift, mul(self.drift, 1.0 / self.mech.st.w)) }
-    /// 測距が戻らない割合
+    /// スキャンが戻らない割合
     pub fn dropout(&self) -> f64 { (self.mech.wear.noise + self.m.fog).min(0.9) }
     /// 風もばらつきも無い場合の、これから踏む足跡 (位置, 向き, 脚)
     pub fn footprints(&self, n: usize) -> Vec<(V2, f64, usize)> {
@@ -245,17 +245,17 @@ impl Run {
         if e.down { return Some(("行動停止".into(), "射撃不要")); }
         if e.is_broken(self.part) { return Some((msg!("{0} 破損済", e.def.parts[self.part].name), "[Tab] 次の部位")); }
         if self.weapon == 0 && e.def.parts[self.part].thick && !self.arm().pierce { return Some(("この砲では抜けない".into(), "[Tab] 次の部位")); }
-        if self.smoke > 0.0 && self.ping <= 0.0 { return Some(("発煙中".into(), "[F] 強測距なら見える")); }
-        if !e.los { return Some(("遮蔽中".into(), "移動して射線を開く")); }
+        if self.smoke > 0.0 && self.ping <= 0.0 { return Some(("スモーク中".into(), "[F] 強スキャンなら見える")); }
+        if !e.los { return Some(("物陰にいる".into(), "動いて、撃てる位置を探す")); }
         let off = wrap(self.bearing() - self.aim_yaw());
         if (off * self.range()).abs() >= 12.0 {
             let need = wrap(self.bearing() - self.mech.st.yaw);
             let fix = if need.abs() > 1.6 { if need > 0.0 { "[D] 機体ごと右へ" } else { "[A] 機体ごと左へ" } } else { "[T] 敵へ向ける" };
-            return Some((msg!("射線外 {0}°", format!("{:.0}", off.to_degrees().abs())), fix));
+            return Some((msg!("狙いの外 {0}°", format!("{:.0}", off.to_degrees().abs())), fix));
         }
         None
     }
-    /// 散布 [m] 1σ。砲の固有値 + 歩行 + 受動測距 + 砲身の熱だれ
+    /// 散布 [m] 1σ。砲の固有値 + 歩行 + 受動スキャン + 砲身の熱だれ
     pub fn sigma(&self) -> f64 {
         let (p, v) = (&self.mech.plant, self.mech.st.speed().abs());
         let mil = 0.7 + 0.12 * v + if p.active { 0.0 } else { 0.6 } + 0.5 * self.dropout() + 0.010 * (p.barrel - 40.0).max(0.0) + if self.mech.st.braced() { -0.25 } else { 0.0 };
@@ -338,14 +338,14 @@ impl Run {
         if self.over() { return Err("任務は終わっている".into()); }
         let ok = |m: Msg| Ok(m);
         let finite = |v: f64| if v.is_finite() { Ok(v) } else { Err(Msg::from("数値が正しくない")) };
-        // 倒れている間に動かせるのは、設備と起立手順だけ
+        // 倒れている間に動かせるのは、設備と起き上がる手順だけ
         if self.down() && matches!(a, Action::Gear(_) | Action::GearTo(_) | Action::Turn(_) | Action::Head(_) | Action::Torso(_) | Action::Center | Action::Face | Action::Fire | Action::Kneel | Action::Set(Switch::Brace, _)) { return Err(if a == Action::Fire { "転倒中は撃てません" } else { "転倒中。先に起き上がる" }.into()); }
         match a {
             Action::Gear(d) => { let k = (self.gear as i32).saturating_add(d).clamp(0, GEARS.len() as i32 - 1) as usize; self.shift(k) }
             Action::GearTo(k) if k < GEARS.len() => self.shift(k),
             Action::GearTo(_) => Err("gear 0-5".into()),
-            Action::Turn(d) => { let d = finite(d)?.clamp(-PI, PI); self.jerk(0.10, 0.10); self.hdg = wrap(self.hdg + d); ok(msg!("方位 {0} を指令", format!("{:03.0}", self.hdg.to_degrees().rem_euclid(360.0)))) }
-            Action::Head(d) => { let d = finite(d)?; self.jerk(0.25, 0.4); self.hdg = wrap(d); ok(msg!("方位 {0} を指令", format!("{:03.0}", self.hdg.to_degrees().rem_euclid(360.0)))) }
+            Action::Turn(d) => { let d = finite(d)?.clamp(-PI, PI); self.jerk(0.10, 0.10); self.hdg = wrap(self.hdg + d); ok(msg!("向き: {0}", format!("{:03.0}", self.hdg.to_degrees().rem_euclid(360.0)))) }
+            Action::Head(d) => { let d = finite(d)?; self.jerk(0.25, 0.4); self.hdg = wrap(d); ok(msg!("向き: {0}", format!("{:03.0}", self.hdg.to_degrees().rem_euclid(360.0)))) }
             Action::Torso(d) => { self.torso_cmd = (self.torso_cmd + finite(d)?).clamp(-1.6, 1.6); ok(Msg::default()) }
             Action::Center => { self.torso_cmd = 0.0; ok(Msg::default()) }
             Action::Pitch(d) => { self.pitch = (self.pitch + finite(d)?).clamp(-0.35, 0.3); ok(Msg::default()) }
@@ -365,13 +365,13 @@ impl Run {
             Action::Weapon(_) => Err("武器は 1-3".into()),
             Action::Fire => self.fire(),
             Action::Set(s, on) => self.set(s, on),
-            Action::Sensor(s) => { self.sensor = s; self.mech.plant.active = s != Sensor::Thermal; ok(msg!("センサ {0}", match s { Sensor::Fusion => "融合", Sensor::Lidar => "測距", Sensor::Thermal => "赤外" })) }
+            Action::Sensor(s) => { self.sensor = s; self.mech.plant.active = s != Sensor::Thermal; ok(msg!("センサー {0}", match s { Sensor::Fusion => "総合", Sensor::Lidar => "距離", Sensor::Thermal => "赤外線" })) }
             Action::Ping => {
-                if !self.mech.plant.bus[2] { return Err("センサの電源が切れている: bus c on".into()); }
-                if self.ping_wait > 0.0 { return Err(msg!("強測距 充電中 {0}秒", format!("{:.0}", self.ping_wait))); }
+                if !self.mech.plant.bus[2] { return Err("センサーの電源が切れている: bus c on".into()); }
+                if self.ping_wait > 0.0 { return Err(msg!("強スキャン 充電中 {0}秒", format!("{:.0}", self.ping_wait))); }
                 (self.ping, self.ping_wait) = (6.0, 24.0);
-                self.say("SNS", Lv::Caution, "強測距。6秒は精密、ただし見つかる");
-                ok("強測距".into())
+                self.say("SNS", Lv::Caution, "強スキャン。6秒は精密、ただし見つかる");
+                ok("強スキャン".into())
             }
             Action::Drop(i) => self.jettison(i),
             Action::Kneel => self.kneel(),
@@ -385,18 +385,18 @@ impl Run {
         self.note(if k == STOP { "停止".into() } else { Msg { key: "{0}→{1}", args: vec![GEARS[self.gear].0.into(), GEARS[k].0.into()] } });
         self.gear = k;
         self.brace = false;
-        self.say("DRV", if k == GEARS.len() - 1 && self.mech.wear.knee[1] < 0.9 { Lv::Caution } else { Lv::Info }, msg!("速度段 {0} を指令", GEARS[k].0));
-        Ok(msg!("速度段 {0} を指令", GEARS[k].0))
+        self.say("DRV", if k == GEARS.len() - 1 && self.mech.wear.knee[1] < 0.9 { Lv::Caution } else { Lv::Info }, msg!("速さ: {0}", GEARS[k].0));
+        Ok(msg!("速さ: {0}", GEARS[k].0))
     }
     fn set(&mut self, s: Switch, on: bool) -> Result<Msg, Msg> {
         let p = &mut self.mech.plant;
         match s {
-            Switch::Lights => { p.lights = on; let m = if on { "灯火 点灯" } else { "灯火 消灯。足元は見えにくい" }; self.say("PWR", Lv::Info, m); Ok(m.into()) }
-            Switch::Radiator => { p.radiator = on; Ok(if on { "放熱器 開" } else { "放熱器 閉" }.into()) }
+            Switch::Lights => { p.lights = on; let m = if on { "ライト 点灯" } else { "ライト 消灯。足元は見えにくい" }; self.say("PWR", Lv::Info, m); Ok(m.into()) }
+            Switch::Radiator => { p.radiator = on; Ok(if on { "ラジエーター 開" } else { "ラジエーター 閉" }.into()) }
             Switch::Boost => { p.boost = on; let m = if on { "浮いた電力を脚へ" } else { "電力配分 標準" }; self.note("余力を脚へ回した"); self.say("PWR", Lv::Info, m); Ok(m.into()) }
-            Switch::Bus(k) if k < 4 => { p.bus[k] = on; Ok(msg!(if on { "バス{0} 投入" } else { "バス{0} 遮断" }, ["A", "B", "C", "D"][k])) }
+            Switch::Bus(k) if k < 4 => { p.bus[k] = on; Ok(msg!(if on { "電源{0} 入" } else { "電源{0} 切" }, ["A", "B", "C", "D"][k])) }
             Switch::Bus(_) => Err("bus a|b|c|d on|off".into()),
-            Switch::Isolate(k) => { p.isolated[k.ix()] = on; self.note("系統を隔離"); Ok(msg!(if on { "油圧{0}系 隔離。漏れ停止、脚力85%" } else { "油圧{0}系 復帰" }, ["A", "B"][k.ix()])) }
+            Switch::Isolate(k) => { p.isolated[k.ix()] = on; self.note("油圧を遮断"); Ok(msg!(if on { "油圧{0}系 遮断。漏れ停止、脚の力85%" } else { "油圧{0}系 復帰" }, ["A", "B"][k.ix()])) }
             Switch::Brace => {
                 if on == self.brace { return Err("既にその構え".into()); }
                 if on { self.note("踏ん張った"); self.gear = STOP; }
@@ -410,31 +410,34 @@ impl Run {
         let Some(next) = self.mech.without(i) else { return Err("捨てられない".into()) };
         let d = &DROPS[i];
         let (w, fee) = ((d.loose)(&self.mech), (d.fee)(&self.mech));
-        self.note(msg!("{0} を投棄した", d.name));
+        self.note(msg!("{0} を捨てた", d.name));
         self.mech = next;
-        // 自分で捨てた容器は、倒れた時に落とした物と違って拾い直せない
+        // 自分で捨てた荷物は、倒れた時に落とした物と違って拾い直せない
         if i == CARGO { self.cargo_at = None; }
         self.dropped.push((i, w, fee));
-        self.say("ARM", Lv::Caution, msg!("{0} 投棄  -{1}t  {2}", d.name, format!("{w:.1}"), d.lost));
-        Ok(msg!("投棄 {0}", d.name))
+        self.say("ARM", Lv::Caution, msg!("{0} を捨てた  -{1}t  {2}", d.name, format!("{w:.1}"), d.lost));
+        Ok(msg!("捨てた: {0}", d.name))
     }
     fn kneel(&mut self) -> Result<Msg, Msg> {
         let still = self.mech.st.speed().abs() < 0.3;
-        // 艀のそばで落とした容器は、膝をつくより先に拾う
+        // 回収船のそばで落とした荷物は、膝をつくより先に拾う
         let Some(p) = self.cargo_near() else {
-            if !self.home { return Err("近くに容器がありません".into()); }
+            if !self.home {
+                if self.calm { return Err("ここには拾う物も回収船も無い".into()); }
+                return Err(msg!(if self.fetched { "膝をつくのは回収船に着いてから。あと {0}m" } else { "荷物を抱えるのは、そばに着いてから。あと {0}m" }, format!("{:.0}", self.goal().1)));
+            }
             if !still { return Err("止まってから膝をつく: [X]".into()); }
             self.end(Outcome::Home);
-            return Ok("主機停止".into());
+            return Ok("エンジン停止".into());
         };
         if !still { return Err("止まってから抱える: [X]".into()); }
         if !self.mech.wear.arm_l && !self.fetched { self.say("ARM", Lv::Caution, "左腕が動かない。右腕で引き寄せた"); }
         self.cargo_at = None;
         self.mech.carry = true;
         self.mech.settle();
-        if !self.fetched { self.fetched = true; self.say("OPS", Lv::Radio, "容器を確認。潮が満ちる前に戻れ"); }
-        self.say("ARM", Lv::Good, msg!("容器 1.8t 把持。{0}mを戻る", format!("{:.0}", len(p))));
-        Ok("容器 把持".into())
+        if !self.fetched { self.fetched = true; self.say("OPS", Lv::Radio, "荷物を確認。潮が満ちる前に戻れ"); }
+        self.say("ARM", Lv::Good, msg!("荷物 1.8t を抱えた。{0}m を戻る", format!("{:.0}", len(p))));
+        Ok("荷物を抱えた".into())
     }
     fn rise(&mut self, k: u8) -> Result<Msg, Msg> {
         if !self.down() { return Err("倒れていない".into()); }
@@ -442,14 +445,14 @@ impl Run {
         match k {
             1 => { self.recover_n += 1; if self.recover_n >= 3 { self.recover = 2; } }
             3 => {
-                if self.mech.lift() < LIFT { return Err(msg!("油圧が足りない {0}/{1} MPa。隔離を戻すか、昇圧を待つ", format!("{:.0}", self.mech.lift()), format!("{LIFT:.0}"))); }
+                if self.mech.lift() < LIFT { return Err(msg!("油圧が足りない {0}/{1} MPa。遮断を戻すか、圧が上がるのを待つ", format!("{:.0}", self.mech.lift()), format!("{LIFT:.0}"))); }
                 self.stand();
             }
             _ => self.recover += 1,
         }
         Ok(Msg::default())
     }
-    /// 起き上がる。抱えていた容器はその場に残る
+    /// 起き上がる。抱えていた荷物はその場に残る
     pub(crate) fn stand(&mut self) {
         let (c, yaw) = (self.mech.st.c, self.mech.st.yaw);
         self.mech.st = State::new(c, yaw);
@@ -458,19 +461,19 @@ impl Run {
         if self.cargo_at.is_some() { self.mech.carry = false; }
         self.mech.settle();
         self.events.push(Event::Stood);
-        self.say("BAL", Lv::Good, "起立。姿勢制御 復帰");
-        if self.cargo_at.is_some() && self.fetched { self.say("ARM", Lv::Caution, "容器はそばに落ちている。[K] で抱え直す"); }
+        self.say("BAL", Lv::Good, "起き上がった。バランス制御 復帰");
+        if self.cargo_at.is_some() && self.fetched { self.say("ARM", Lv::Caution, "荷物はそばに落ちている。[K] で抱え直す"); }
     }
     fn end(&mut self, o: Outcome) {
         if self.over() { return; }
-        match o { Outcome::Home => self.say("OPS", Lv::Radio, "篝、着艀を確認。よく連れて帰った"), Outcome::Lost(l) => self.say("OPS", Lv::Warn, l.why()) }
+        match o { Outcome::Home => self.say("OPS", Lv::Radio, "カガリ、回収船に到着。よく連れて帰った"), Outcome::Lost(l) => self.say("OPS", Lv::Warn, l.why()) }
         self.outcome = Some(o);
         self.events.push(Event::Over(o));
     }
     fn fire(&mut self) -> Result<Msg, Msg> {
         let (w, d) = (self.weapon, self.arm());
         if w < 2 && !self.mech.wear.arms[w] { return Err("その武器は積んでいない".into()); }
-        if !self.mech.plant.bus[1] { return Err("火器バスが切れています: bus b on".into()); }
+        if !self.mech.plant.bus[1] { return Err("武器の電源が切れている: bus b on".into()); }
         if self.reload > 0.0 { return Err(msg!("装填中 あと{0}秒", format!("{:.1}", self.reload))); }
         if w == 1 && !self.mech.wear.arm_l { return Err("左腕は使えません".into()); }
         let n = d.burst.min(self.mech.ammo[w]);
@@ -479,19 +482,19 @@ impl Run {
         self.used[w] += n;
         self.reload = d.reload;
         self.events.push(Event::Shot { weapon: w, shake: d.shake });
-        if d.kind == Kind::Smoke { self.smoke = 14.0; self.say("WPN", Lv::Info, "発煙弾 展開。14秒間、双方の照準を遮る"); return Ok(msg!("{0} 発射", d.name)); }
-        // 弾着は、撃つ瞬間の揺れと進行用の乱数で1発ずつ決める。画面の計算は使わない
+        if d.kind == Kind::Smoke { self.smoke = 14.0; self.say("WPN", Lv::Info, "スモーク展開。14秒間、敵も自分も狙えない"); return Ok(msg!("{0} 発射", d.name)); }
+        // 着弾は、撃つ瞬間の揺れと進行用の乱数で1発ずつ決める。画面の計算は使わない
         let g = [self.dice.n(), self.dice.n()];
         let shot = if self.why_not().is_some() { None } else { self.center().map(|c| add(c, mul(g, self.sigma()))) };
         let j = mul(unit(self.aim_yaw()), -d.kick);
         self.mech.st.impulse(j, self.mech.env.lever(), &self.mech.env);
-        if self.mech.st.stall > 0.2 { self.say("HYD", Lv::Caution, "反動で脚の逃し弁が開いた。[B] で踏ん張れば開かない"); }
+        if self.mech.st.stall > 0.2 { self.say("HYD", Lv::Caution, "反動で脚の安全弁が開いた。[B] で踏ん張れば開かない"); }
         self.mech.plant.barrel += d.heat;
         self.flare = d.flare;
         self.land(shot);
         Ok(msg!("{0} 発射", d.name))
     }
-    /// 弾着の効果
+    /// 着弾の効果
     fn land(&mut self, at: Option<V2>) {
         let (d, aim) = (self.arm(), self.part);
         let Some(e) = self.foes.get_mut(self.target) else { return };
@@ -521,7 +524,7 @@ impl Run {
         let c = self.cmd();
         self.mech.st.step(DT, &c, &self.mech.env, &mut self.wind);
         if was != Mode::Down && self.down() { self.fell(); }
-        // B系は腰の旋回も受け持つ。隔離すると砲が回らない
+        // B系は腰の旋回も受け持つ。遮断すると砲が回らない
         let lim = if self.mech.plant.isolated[1] { 0.18 } else { 0.55 } * DT;
         self.torso += (self.torso_cmd - self.torso).clamp(-lim, lim);
         let s = &self.mech.st;
@@ -548,13 +551,13 @@ impl Run {
         self.gear = STOP;
         self.brace = false;
         if self.mech.carry { self.cargo_at = Some(self.mech.st.c); }
-        // 倒れるたびに姿勢計が1基壊れ、頭部センサも傷む
+        // 倒れるたびにジャイロが1基壊れ、頭部センサーも傷む
         self.fx(&Fx::Gyro(-1));
         self.fx(&Fx::Noise { add: 0.12, lim: 0.45 });
         self.events.push(Event::Fell);
         self.say("BAL", Lv::Warn, "転倒。支えられる足場がない");
         let g = self.mech.wear.gyro;
-        self.say("BAL", Lv::Caution, msg!("姿勢計 破損 残り{0}基", g));
+        self.say("BAL", Lv::Caution, msg!("ジャイロ 破損 残り{0}基", g));
     }
     fn wobble(&mut self) {
         // 歩くと砲口は足取りに合わせて振れ、風と荒い操作で不規則に揺れる
@@ -587,7 +590,7 @@ impl Run {
     }
     fn arrive(&mut self) {
         // 荷を捨てても着ける(報酬は出ない)
-        if !self.home && !self.calm && self.fetched && !self.down() && len(self.mech.st.c) < PORT { self.home = true; self.say("NAV", Lv::Good, "艀に着いた。止まって膝をつけ"); }
+        if !self.home && !self.calm && self.fetched && !self.down() && len(self.mech.st.c) < PORT { self.home = true; self.say("NAV", Lv::Good, "回収船に着いた。止まって膝をつけ"); }
         let done = self.progress();
         for i in 0..3 { if self.splits[i].is_none() && done >= (i + 1) as f64 * 0.25 { self.splits[i] = Some(self.clock); self.events.push(Event::Split(i)); } }
     }
@@ -596,7 +599,7 @@ impl Run {
         if self.progress() < q.at { return; }
         self.cues.remove(0);
         let d = get(INCIDENTS, q.what);
-        // 条件に合わなければ起きない(容器を捨てた後に「容器がずれた」とは言わない)
+        // 条件に合わなければ起きない(荷物を捨てた後に「荷物がずれた」とは言わない)
         if !(d.ok)(&self.mech) { return; }
         for f in d.fx { self.fx(f); }
         self.say("EVT", Lv::Warn, d.say);
@@ -661,7 +664,7 @@ impl Run {
                 let (a, b, los) = (std::mem::take(&mut e.peak), e.track, e.los);
                 // 一度は捉えられ、そこから外れた時だけ。理由が言えないものは褒めない
                 let p = &self.mech.plant;
-                let w = if self.smoke > 0.0 { "発煙で照準を外した" } else if !los { "遮蔽に入った" } else if !p.radiator { "熱を隠してやり過ごした" } else if !p.lights { "灯火を消してやり過ごした" } else { "" };
+                let w = if self.smoke > 0.0 { "スモークで照準を外した" } else if !los { "物陰に入った" } else if !p.radiator { "熱を隠してやり過ごした" } else if !p.lights { "ライトを消してやり過ごした" } else { "" };
                 if a >= LOCK && !w.is_empty() { self.events.push(Event::Evaded(w.into(), a, b)); }
             }
             return;

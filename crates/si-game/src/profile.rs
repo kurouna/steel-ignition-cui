@@ -1,5 +1,5 @@
 //! 利用者の設定と記録。1行1項目の文字で残し、読めない行も捨てない。
-use crate::{contract::Contract, random, recorder::Recorder, run::Run, score};
+use crate::{contract::Contract, random, recorder::Recorder, replay::Parked, run::Run, score};
 
 pub const HEAD: &str = "steel-ignition";
 /// ファイルの形式の版
@@ -7,6 +7,8 @@ pub const FORMAT: u32 = 2;
 /// ランダム任務の記録と、契約の記録を残す数
 const RANDOMS: usize = 40;
 const CONTRACTS: usize = 5;
+/// 途中で止めた任務を覚えておく数
+const PARKS: usize = 8;
 
 /// 任務ごとの最高得点。parts は 帰還, 残り時間, 収支, 転倒
 #[derive(Clone, Debug, PartialEq)]
@@ -30,6 +32,9 @@ pub struct Profile {
     /// 進行中の契約と、この起動中にそれを触ったか
     pub ongoing: Option<Contract>,
     pub held: bool,
+    /// 途中で止めた任務。新しい物ほど後ろ。touched は、この起動中に触った鍵
+    pub parked: Vec<Parked>,
+    pub touched: Vec<String>,
     pub scores: Vec<Score>,
     pub runs: Vec<Best>,
     pub tours: Vec<Tour>,
@@ -65,6 +70,7 @@ impl Profile {
             "mute" => self.mute = x.trim() == "1",
             "feat" => { let s = x.trim().to_string(); if !s.is_empty() && !self.feats.contains(&s) { self.feats.push(s); } }
             "ongoing" if same => self.ongoing = Some(Contract::parse(f[1], &f[2..])?),
+            "parked" => { let p = Parked::parse(x.trim())?; self.parked.retain(|q| q.key != p.key); self.parked.push(p); }
             "score" if same && f.len() == 9 => {
                 let n = nums(&f[2..])?;
                 self.keep_score(Score { id: f[1].into(), points: n[0] as i32, parts: [n[1] as i32, n[2] as i32, n[3] as i32, n[4] as i32], time: n[5], clean: n[6] == 1.0 });
@@ -86,6 +92,7 @@ impl Profile {
         let mut s = format!("{HEAD} {FORMAT}\nlang={}\ntrained={}\nquiet={}\nmute={}\n", self.lang, self.trained as u8, self.quiet as u8, self.mute as u8);
         for q in &self.feats { s += &format!("feat={q}\n"); }
         if let Some(c) = &self.ongoing { s += &format!("ongoing={},{},{}\n", ver(c.def.id), c.def.id, c.text()); }
+        for p in &self.parked { s += &format!("parked={}\n", p.text()); }
         for r in &self.scores { let p = r.parts; s += &format!("score={},{},{},{},{},{},{},{:.2},{}\n", ver(&r.id), r.id, r.points, p[0], p[1], p[2], p[3], r.time, r.clean as u8); }
         for r in &self.runs { s += &format!("run={},{},{},{:.2},{:.2},{:.2},{:.2}\n", ver(&r.id), r.id, r.clean as u8, r.time, r.splits[0], r.splits[1], r.splits[2]); }
         for r in &self.tours { s += &format!("contract={},{},{},{},{},{}\n", ver(&r.id), r.id, r.points, r.homes, r.money, r.route); }
@@ -120,12 +127,26 @@ impl Profile {
         self.tours.retain(|t| { k += (t.id == id) as usize; t.id != id || k <= CONTRACTS });
         top
     }
+    fn touch(&mut self, key: &str) { if !self.touched.iter().any(|k| k == key) { self.touched.push(key.into()); } }
+    /// 途中の1本を覚える。同じ任務の古い物と入れ替える
+    pub fn park(&mut self, p: Parked) { self.unpark(&p.key.clone()); self.parked.push(p); if self.parked.len() > PARKS { let k = self.parked.remove(0).key; self.touch(&k); } }
+    pub fn unpark(&mut self, key: &str) { self.touch(key); self.parked.retain(|q| q.key != key); }
+    pub fn parked(&self, key: &str) -> Option<&Parked> { self.parked.iter().find(|q| q.key == key) }
+    /// 書かれている途中の任務に合わせる。この起動で触った物だけは、手元を優先する
+    pub fn sync(&mut self, o: Vec<Parked>) {
+        let mine = |t: &[String], k: &str| t.iter().any(|q| q == k);
+        let ours: Vec<Parked> = std::mem::take(&mut self.parked).into_iter().filter(|p| mine(&self.touched, &p.key)).collect();
+        self.parked = o.into_iter().filter(|p| !mine(&self.touched, &p.key)).chain(ours).collect();
+    }
+    /// 書き終えた。ここから先は、書かれている方を尊重する
+    pub fn settled(&mut self) { self.held = false; self.touched.clear(); }
     /// 別の所で書かれた記録を合わせる。同時に2つ遊んでも、良い方が残る
     pub fn merge(&mut self, o: Profile) {
         self.trained |= o.trained;
         for q in o.feats { if !self.feats.contains(&q) { self.feats.push(q); } }
         // この起動で契約を触っていなければ、書かれている続きを尊重する
         if !self.held { self.ongoing = o.ongoing; }
+        self.sync(o.parked);
         for r in o.scores { self.keep_score(r); }
         for r in o.runs { self.keep_time(r); }
         for r in o.tours { if !self.tours.contains(&r) { self.keep_tour(r); } }

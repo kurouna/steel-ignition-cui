@@ -1,6 +1,6 @@
-//! 遊んでいる1本。規則(Run)に、記録係・先読み・測距・訓練を付けて進める。
+//! 遊んでいる1本。規則(Run)に、記録係・先読み・スキャン・訓練を付けて進める。
 use crate::{i18n, sound::Ear};
-use si_game::{action::*, forecast::*, profile::*, mech::*, recorder::*, replay::Replay, run::*, score, tables::*, training::*, Msg};
+use si_game::{action::*, forecast::*, profile::*, mech::*, recorder::*, replay::*, run::*, score, tables::*, training::*, Msg};
 use si_render::Cam;
 use si_sim::{balance::*, lidar::Cloud, Rng};
 use std::f64::consts::PI;
@@ -11,6 +11,8 @@ pub enum Kind { Solo, Contract, Training, Ride, Example, Replay }
 
 /// 危険が迫った時に、考える時間を作る [秒] と、次に働くまでの間
 const FOCUS: (f64, f64) = (1.6, 10.0);
+/// 立った時の目の高さ [m]
+const EYE: f64 = 7.0;
 
 pub struct Session {
     pub kind: Kind,
@@ -20,7 +22,7 @@ pub struct Session {
     pub ahead: Foresight,
     pub training: Option<Training>,
     pub cloud: Cloud,
-    /// 測距を動かすか。早送りの間は止める
+    /// スキャンを動かすか。早送りの間は止める
     pub scan: bool,
     pub oracle: Box<dyn Oracle>,
     /// 取った操作 (刻み, 操作)。同じ種から始めて、なぞれば同じ結果になる
@@ -55,6 +57,10 @@ pub struct Session {
     pub script: Option<Replay>,
     cue: usize,
     pub speed: f64,
+    /// 目の高さ [m] と横の傾き、膝を沈めておく残りの秒。見え方だけで、進行には使わない
+    eye: f64,
+    tilt: f64,
+    bow: f64,
     /// 終わった時の (刻み, 指紋)
     pub end: Option<(u64, u64)>,
 }
@@ -63,7 +69,7 @@ impl Session {
         let run = match kind { Kind::Training => Run::training(seed), Kind::Ride => Run::ride(m.wear == Wear::HURT, seed), _ => Run::with(m, kit, seed) };
         let id = run.m.id.to_string();
         Session { kind, kit, rec: Recorder::default(), ahead: Foresight::default(), training: (kind == Kind::Training).then(Training::default), cloud: Cloud::new(60_000), scan: true, oracle, tape: vec![], seed, ticks: 0, acc: 0.0, look: Rng::new(77),
-            rival: p.best(&id, true).or(p.best(&id, false)).cloned(), top: p.score(&id).map(|s| s.points), fresh: Fresh::default(), after: 0.0, settled: false, feats: vec![], launched: false, assist: !p.quiet, focus: 0.0, rest: 0.0, hot: false, met: false, ear: Ear::default(), day: None, script: None, cue: 0, speed: 1.0, end: None, run }
+            rival: p.best(&id, true).or(p.best(&id, false)).cloned(), top: p.score(&id).map(|s| s.points), fresh: Fresh::default(), after: 0.0, settled: false, feats: vec![], launched: false, assist: !p.quiet, focus: 0.0, rest: 0.0, hot: false, met: false, ear: Ear::default(), day: None, script: None, cue: 0, speed: 1.0, eye: EYE, tilt: 0.0, bow: 0.0, end: None, run }
     }
     pub fn act(&mut self, a: Action) -> Result<Msg, Msg> {
         self.tape.push((self.ticks, a));
@@ -71,6 +77,9 @@ impl Session {
         let r = self.run.apply(a);
         // 前の武器や前の重さで出した答えを、いまの値として見せない
         if self.run.dropped.len() != drops { self.ahead.reset(); } else if self.run.weapon != gun { self.ahead.rearm(); }
+        if a == Action::Kneel {
+            match &r { Ok(_) => self.bow = 1.6, Err(m) => self.rec.cheer = Some(Cheer { t: self.run.t, lv: si_game::Lv::Caution, msg: m.clone() }) }
+        }
         self.finish();
         r
     }
@@ -86,7 +95,7 @@ impl Session {
         let (ticks, print) = self.end.filter(|_| self.kind == Kind::Solo)?;
         Replay::of(&self.run, self.kit, self.seed, &self.tape, ticks, print)
     }
-    /// 再生の結果が、符号に入っていた結果と同じか。再生でないか途中なら None
+    /// 再生の結果が、コードに入っていた結果と同じか。再生でないか途中なら None
     pub fn verdict(&self) -> Option<bool> { let (p, e) = (self.script.as_ref()?, self.end?); Some(e.1 == p.print && p.points == score::points(&self.run, false) && p.home == self.run.won()) }
     /// 実時間 dt だけ進める。slow の間は、機体の時間だけが 1/4 になる
     pub fn update(&mut self, dt: f64, slow: bool) {
@@ -94,7 +103,8 @@ impl Session {
         let dt = dt * self.speed;
         let auto = self.focus > 0.0 && !slow;
         self.run.real(if auto { dt * 0.25 } else { dt });
-        self.acc += if slow || auto { dt * 0.25 } else { dt };
+        let step = if slow || auto { dt * 0.25 } else { dt };
+        self.acc += step;
         while self.acc >= DT {
             self.acc -= DT;
             self.follow();
@@ -107,6 +117,7 @@ impl Session {
         // 計時は遊んだ人の時計。ゆっくりにした分も入っているので、再生では数え直せない
         if let Some(p) = self.script.as_ref().filter(|_| self.run.over()) { self.run.clock = self.run.clock.max(p.clock); }
         if self.run.over() { self.after += dt; }
+        self.posture(if self.run.over() { dt } else { step });
         if self.ahead.turn(&self.run, self.oracle.as_mut()) { self.rec.judge(&self.run, &self.ahead); }
         self.think(dt);
         if let Some(t) = &mut self.training { if t.watch(&mut self.run, self.ahead.p(What::Keep)) { self.ahead.reset(); } }
@@ -123,10 +134,48 @@ impl Session {
         if self.run.down() || self.run.over() || !self.assist { self.focus = 0.0; }
         else if call && self.rest <= 0.0 && !self.run.calm { (self.focus, self.rest) = FOCUS; }
     }
-    /// 操縦席からの視点。歩容と傾きで揺れ、倒れると横倒しになる
+    /// 姿勢に合わせて目の高さを動かす。踏ん張りと膝つきで沈み、起き上がると少しずつ戻る
+    fn posture(&mut self, dt: f64) {
+        self.bow = (self.bow - dt).max(0.0);
+        let (r, s) = (&self.run, &self.run.mech.st);
+        if let Some(f) = r.fall_t {
+            let k = ((r.t - f) / 1.1).clamp(0.0, 1.0).powi(2);
+            if k < 1.0 { (self.eye, self.tilt) = (self.eye.min(EYE - 5.2 * k), r.fall_side * 1.28 * k); return; }
+        }
+        let (z, roll) = if r.down() { let k = r.recover.min(3) as usize; ([1.8, 1.8, 2.6, 3.8][k], r.fall_side * [1.28, 1.28, 0.8, 0.4][k]) }
+            else if r.won() { (3.2, 0.0) }
+            else if self.bow > 0.0 { (4.4, 0.0) }
+            else if r.brace || s.mode == Mode::Brace { (5.6, 0.0) }
+            else { (EYE, 0.0) };
+        // 起きた直後の横の傾きは、目の高さより先に戻す
+        self.eye += (z - self.eye) * (1.0 - (-dt * if z < self.eye { 3.0 } else { 1.4 }).exp());
+        self.tilt += (roll - self.tilt) * (1.0 - (-dt * 2.5).exp());
+    }
+    /// 栞の所まで早送りする。同じ結果にならなければ偽
+    pub fn restore(&mut self, p: &Parked) -> bool {
+        let c = &p.run;
+        let mut i = 0;
+        loop {
+            while let Some(q) = c.tape.get(i).filter(|q| q.0 <= self.ticks) { let _ = self.run.apply(q.1); i += 1; }
+            if self.ticks >= c.ticks || self.run.over() { break; }
+            self.ticks += 1;
+            self.run.tick();
+            self.rec.watch(&mut self.run, &mut self.ahead);
+        }
+        if self.run.over() || self.run.fingerprint() != c.print { return false; }
+        (self.tape, self.run.clock, self.run.splits, self.day) = (c.tape.clone(), c.clock, p.splits, p.day.clone());
+        // 早送りの間の音・光・一言は出さない
+        self.rec.heard.clear();
+        (self.rec.cheer, self.rec.shake, self.rec.flash) = (None, 0.0, 0.0);
+        self.ahead.reset();
+        for _ in 0..60 { self.posture(0.1); }
+        self.launched = true;
+        true
+    }
+    /// 操縦席からの視点。歩く揺れと傾きを足す
     pub fn cam(&self, fov: f32) -> Cam {
         let (r, s) = (&self.run, &self.run.mech.st);
-        let (mut roll, mut pitch, mut z) = (0.0f64, r.pitch, 7.0f64);
+        let (mut roll, mut pitch, mut z) = (self.tilt, r.pitch, self.eye);
         if s.mode == Mode::Walk {
             let k = (s.t / step_time(s.vcmd) * PI).sin();
             z += 0.10 * k;
@@ -136,8 +185,6 @@ impl Session {
         pitch += self.rec.shake * 0.02 * (r.t * 61.0).sin();
         if let Some(f) = r.fall_t {
             let k = ((r.t - f) / 1.1).clamp(0.0, 1.0).powi(2);
-            roll = r.fall_side * 1.28 * k;
-            z = 7.0 - 5.2 * k;
             pitch -= 0.10 * k;
         }
         Cam { p: [s.c[0] as f32, s.c[1] as f32, z as f32], yaw: r.aim_yaw() as f32, pitch: pitch as f32, roll: roll as f32, fov }

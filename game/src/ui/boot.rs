@@ -2,9 +2,9 @@
 use super::*;
 use si_game::run::QUICK;
 pub const STEPS: [(&str, &str, &str); 8] = [
-    ("補機始動", "APU", "電源の種。ここが無いと何も点かない"), ("主機点火", "TURBINE", "1200kWの発電。立ち上がりは約4秒遅れる"), ("主母線投入", "BUS A-D", "脚・火器・センサ・冷却へ電気を配る"),
-    ("油圧昇圧", "HYD A/B", "35MPa。冷えた油は粘く、暖まるまで鈍い"), ("姿勢計整定", "GYRO x3", "傾きの基準。3基で多数決を取る"), ("測距センサ", "LIDAR", "この機体に窓は無い。外界は点群で見る"),
-    ("先読み計算機", "FORESIGHT", "毎秒数万通りの未来を計算し、転倒を予告する"), ("平衡制御", "BALANCE", "ここで初めて自分の脚で立つ")];
+    ("補助エンジン始動", "APU", "電源の種。ここが無いと何も点かない"), ("メインエンジン点火", "TURBINE", "1200kWの発電。立ち上がりは約4秒遅れる"), ("メイン電源オン", "BUS A-D", "脚・火器・センサー・冷却へ電気を配る"),
+    ("油圧を上げる", "HYD A/B", "35MPa。冷えた油は粘く、暖まるまで鈍い"), ("ジャイロ調整", "GYRO x3", "傾きの基準。3基で多数決を取る"), ("距離センサー", "LIDAR", "この機体に窓は無い。外界は点群で見る"),
+    ("先読み計算機", "FORESIGHT", "毎秒数万通りの未来を計算し、転倒を予告する"), ("バランス制御", "BALANCE", "ここで初めて自分の脚で立つ")];
 
 pub fn draw(cv: &mut Canvas, a: &App, n: usize) {
     let (w, h) = (cv.w as i32, cv.h as i32);
@@ -18,8 +18,8 @@ pub fn draw(cv: &mut Canvas, a: &App, n: usize) {
     cv.panel(1, 11, cw, ph, "SELF TEST", GREEN);
     let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
     let post: Vec<(String, String, Rgb)> = vec![
-        ("MACHINE MONITOR ROM".into(), "OK".into(), GREEN), ("姿勢計 3基の一致".into(), "OK".into(), GREEN), ("歩行制御 模型照合".into(), "OK".into(), GREEN), (t!("先読み {0}通り x 5秒", a.play.as_ref().map_or(2048, |s| s.oracle.paths())), "OK".into(), GREEN), ("油圧 A系 保圧".into(), "OK".into(), GREEN),
-        ("油圧 B系 保圧".into(), "継手 滲み".into(), CAUTION),
+        ("MACHINE MONITOR ROM".into(), "OK".into(), GREEN), ("ジャイロ 3基の一致".into(), "OK".into(), GREEN), ("歩行制御 模型照合".into(), "OK".into(), GREEN), (t!("先読み {0}通り x 5秒", a.play.as_ref().map_or(2048, |s| s.oracle.paths())), "OK".into(), GREEN), ("油圧 A系 保圧".into(), "OK".into(), GREEN),
+        ("油圧 B系 保圧".into(), "つなぎ目 にじみ".into(), CAUTION),
         ("右膝シリンダ 交換後 運転時間".into(), "0.4 h".into(), CAUTION), ("前回任務の損傷記録".into(), "2件".into(), CAUTION)];
     let shown = (a.t * 7.0) as usize;
     for (i, (s, b, c)) in post.iter().enumerate().take(shown) {
@@ -36,7 +36,7 @@ pub fn draw(cv: &mut Canvas, a: &App, n: usize) {
     }
     if ly + 12 < 11 + ph && cw > 66 {
         cv.put(3, ly, "運転記録", DIM, None);
-        for (i, (d, t, r, c)) in [("2084-10-02", "灰浜 第一埠頭  回収", "帰還  左足首 摩耗", TEXT), ("2084-10-11", "灰浜 変電所    調査", "帰還  損傷なし", TEXT), ("2084-10-19", "灰浜 貯油区    回収", "転倒1回  頭部センサ 交換", CAUTION),
+        for (i, (d, t, r, c)) in [("2084-10-02", "灰浜 第一埠頭  回収", "帰還  左足首 摩耗", TEXT), ("2084-10-11", "灰浜 変電所    調査", "帰還  損傷なし", TEXT), ("2084-10-19", "灰浜 貯油区    回収", "転倒1回  頭部センサー 交換", CAUTION),
             ("2084-10-27", "灰浜 第二埠頭  救難", "中止  右膝 シリンダ破断", WARN), ("2084-11-06", "整備場        試運転", "右膝 交換  合格", TEXT)].iter().enumerate() {
             cv.put(3, ly + 2 + i as i32 * 2, d, DIM, None);
             cv.put(16, ly + 2 + i as i32 * 2, t, TEXT, None);
@@ -68,8 +68,8 @@ pub fn draw(cv: &mut Canvas, a: &App, n: usize) {
     cv.panel(rx, 11, rw, ph, "系統の状態", GREEN);
     let ax = rx + 3;
     let gap = if ph > 44 { 3 } else { 2 };
-    let sys = [("補機 APU", 0, "28 V", 1.0), ("主機 TURBINE", 1, "420 kW", 0.64), ("主母線", 2, "600 V", 1.0), ("油圧ポンプ A/B", 3, "34.1 / 33.8 MPa", 0.90), ("冷却・放熱", 2, "放熱器 開", 1.0),
-        ("姿勢計 x3", 4, "一致  傾き 0.2°", 1.0), ("LIDAR 96ch", 5, "86,400 点/秒", 0.90), ("先読み計算機", 6, "稼働", 1.0), ("平衡制御", 7, "直立  余裕 66cm", 0.66)];
+    let sys = [("補助エンジン", 0, "28 V", 1.0), ("メインエンジン", 1, "420 kW", 0.64), ("メイン電源", 2, "600 V", 1.0), ("油圧ポンプ A/B", 3, "34.1 / 33.8 MPa", 0.90), ("冷却・放熱", 2, "ラジエーター 開", 1.0),
+        ("ジャイロ x3", 4, "一致  傾き 0.2°", 1.0), ("LIDAR 96ch", 5, "86,400 点/秒", 0.90), ("先読み計算機", 6, "稼働", 1.0), ("バランス制御", 7, "直立  余裕 66cm", 0.66)];
     for (i, (name, k, s, v)) in sys.iter().enumerate() {
         let y = 13 + i as i32 * gap;
         let on = n > *k;

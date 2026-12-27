@@ -5,7 +5,7 @@ pub use crate::balance::RECOIL_LEVER;
 use crate::Rng;
 
 #[derive(Clone, Copy, Debug)]
-pub struct Shot { pub delay: f64, pub impulse: V2, pub count: u32, pub interval: f64, /// 発射時刻を 0..spread 秒ずらし、歩容の位相を平均する
+pub struct Shot { pub delay: f64, pub impulse: V2, pub count: u32, pub interval: f64, /// 発射時刻を 0..spread 秒ずらし、足運びの位相を平均する
     pub spread: f64,
     /// 真なら、踏ん張りの構えが完成してから delay 秒後に撃つ
     pub braced: bool }
@@ -196,7 +196,7 @@ mod tests {
             assert_eq!(f.fired, f.n, "delay index {i}");
         }
     }
-    /// 踏ん張りは射線に沿って足を開くので、どちらを向いて撃っても倒れにくい
+    /// 踏ん張りは撃つ向きに足を開くので、どちらを向いて撃っても倒れにくい
     #[test]
     fn braced_shot_is_safe_in_every_direction() {
         for (name, knee, load, shift, most) in [("健全", 1.0, 1.0, [0.0; 2], 0.02), ("右膝60", 0.6, 1.0, [0.0; 2], 0.05), ("右膝60+荷1.8t", 0.6, 1.075, [-0.11, 0.06], 0.08)] {
@@ -253,7 +253,7 @@ mod tests {
         let g = Fan { n: 2048, falls: 0, ..Default::default() };
         assert!(g.ci().1 < 0.002);
     }
-    /// 帰路の表: 傷んだ脚に荷 1.8t(左腕)が加わると、使える速度段が下がる
+    /// 帰り道の表: 傷んだ脚に荷 1.8t(左腕)が加わると、使える速度段が下がる
     #[test]
     fn table_of_carrying_home() {
         for (name, load, shift) in [("空荷", 1.0, [0.0; 2]), ("荷1.8t", 1.075, [-0.11, 0.06])] {
@@ -272,7 +272,7 @@ mod tests {
                     walk.push(p(None));
                     o += &format!("  {g}m/s: 歩く{:3.0}% 右を撃つ{:3.0}% 左を撃つ{:3.0}%", p(None), p(sh(-30e3)), p(sh(30e3)));
                 }
-                println!("帰路表 {name:6} 右膝{:3.0}%{o}", k * 100.0);
+                println!("帰り道表 {name:6} 右膝{:3.0}%{o}", k * 100.0);
                 // 遅ければ歩ける。速いほど、膝が弱いほど倒れる
                 assert!(walk[0] < 1.0 && walk.windows(2).all(|w| w[0] <= w[1] + 1.0), "{walk:?}");
                 assert_eq!((walk[1] < 1.0, walk[3] < 5.0), (k > 0.5, k > 0.9), "右膝{k} {walk:?}");
@@ -283,7 +283,7 @@ mod tests {
     #[test]
     fn table_of_fall_probability() {
         let hurt = Env { knee: [1.0, 0.45], ..ROUGH };
-        // 撃つ瞬間の歩容位相で結果が変わるので、遅延を振って平均する
+        // 撃つ瞬間の足運び位相で結果が変わるので、遅延を振って平均する
         println!("転倒確率[%]  方向: 後=正面を撃つ 右=左を撃つ");
         println!("脚       速度 構え |  なし | 12後 12右 | 18後 18右 | 24後 24右 | 30後 30右");
         for (name, env) in [("健全 乾", ROUGH), ("健全 濡", Env { mu: 0.45, ..ROUGH }), ("右膝60濡", Env { knee: [1.0, 0.6], mu: 0.45, ..ROUGH }), ("右膝45濡", Env { mu: 0.45, ..hurt }), ("健全 泥", Env { mu: 0.30, ..ROUGH })] {

@@ -6,7 +6,7 @@ pub struct Plant {
     pub oil: f64, pub knee: [f64; 2], pub engine: f64, pub barrel: f64, // ℃
     pub press: [f64; 2], pub reservoir: [f64; 2], pub leak: [f64; 2], pub isolated: [bool; 2], // MPa, %, L/s
     pub radiator: bool, pub bus: [bool; 4],
-    /// 灯火, 能動測距, 主砲の駆動。切れば電力が浮く
+    /// ライト, 能動スキャン, 主砲の駆動。切れば電力が浮く
     pub lights: bool, pub active: bool, pub gun: bool,
     /// 浮いた電力を脚の油圧ポンプへ回すか
     pub boost: bool,
@@ -38,10 +38,10 @@ impl Plant {
     pub fn thick(&self) -> f64 { (1.0 + (OIL_WARM - self.oil) * 0.015).clamp(1.0, 1.6) }
     /// 脚が出せる力の割合。油圧が下がるか、膝が過熱すると落ちる(左脚=A系, 右脚=B系)
     pub fn strength(&self, k: usize) -> f64 {
-        // 隔離した側の脚は、もう一方の系から細い管で補給する
+        // 遮断した側の脚は、もう一方の系から細い管で補給する
         let p = if self.isolated[k] { if self.press[1 - k] > 20.0 { 0.85 } else { 0.45 } } else { (0.45 + 0.55 * self.press[k] / 25.0).clamp(0.45, 1.0) };
         let h = (1.0 - (self.knee[k] - 120.0) * 0.008).clamp(0.70, 1.0);
-        // 燃料も蓄電も尽きるとポンプが回らない
+        // 燃料もバッテリーも尽きるとポンプが回らない
         let b = if self.battery <= 0.0 { 0.55 } else if self.boost { 1.0 + self.freed() / 900.0 } else { 1.0 };
         p * h * b * self.thin()
     }

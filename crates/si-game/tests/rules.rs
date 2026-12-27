@@ -100,7 +100,7 @@ fn every_run_ends() {
             let mut r = Run::new(&m, 2);
             let mut g = Rng::new(4);
             let cap = m.limit + GRACE + 1.0;
-            // 艀に着いた後は、膝をつくまで待っていてよい
+            // 回収船に着いた後は、膝をつくまで待っていてよい
             while !r.over() && !r.home && r.t < cap { if mess && (r.t * 100.0) as u64 % 40 == 0 { let _ = r.apply(garbage(&mut g)); } r.tick(); }
             assert!(r.over() || r.home, "{} が終わらない", m.id);
         }
@@ -111,31 +111,31 @@ fn every_run_ends() {
 fn lost_only_when_nothing_can_be_done() {
     let fall = |r: &mut Run| { r.push(200e3); for _ in 0..400 { r.tick(); if r.down() { break; } } assert!(r.down(), "倒れない"); };
     let rise = |r: &mut Run| { for k in [0, 1, 1, 1, 2, 3] { let _ = r.apply(Action::Recover(k)); } !r.down() };
-    // 1回目の転倒は起き上がれ、姿勢計は戻らない
+    // 1回目の転倒は起き上がれ、ジャイロは戻らない
     let mut r = Run::new(&MISSIONS[1], 1);
     fall(&mut r);
     assert_eq!((r.mech.wear.gyro, r.over()), (2, false));
     for _ in 0..200 { r.tick(); }
     assert!(rise(&mut r));
-    assert_eq!(r.mech.wear.gyro, 2, "起き上がっても姿勢計は直らない");
+    assert_eq!(r.mech.wear.gyro, 2, "起き上がってもジャイロは直らない");
     fall(&mut r);
     assert!(rise(&mut r));
     fall(&mut r);
     r.tick();
     assert_eq!(r.outcome, Some(Outcome::Lost(Loss::Stuck)), "3基とも壊れたら終わり");
-    // A系を隔離して倒れても、隔離を戻せば起き上がれる
+    // A系を遮断して倒れても、遮断を戻せば起き上がれる
     let mut r = Run::new(&MISSIONS[1], 1);
     r.apply(Action::Set(Switch::Isolate(Side::L), true)).unwrap();
     r.mech.wear.leak[1] = 9.0;
     fall(&mut r);
     for _ in 0..500 { r.tick(); }
-    assert!(!r.over(), "戻せる隔離で詰みにしない");
+    assert!(!r.over(), "戻せる遮断で詰みにしない");
     for k in [0, 1, 1, 1, 2] { r.apply(Action::Recover(k)).unwrap(); }
     assert!(r.apply(Action::Recover(3)).is_err(), "油圧が無いうちは起きられない");
     r.apply(Action::Set(Switch::Isolate(Side::L), false)).unwrap();
     for _ in 0..500 { r.tick(); }
     assert!(r.apply(Action::Recover(3)).is_ok() && !r.down());
-    // 燃料と蓄電
+    // 燃料とバッテリー
     let mut r = Run::new(&MISSIONS[1], 1);
     (r.mech.plant.fuel, r.mech.plant.battery) = (0.0, 0.0);
     r.mech.plant.supply = 0.0;
@@ -218,7 +218,7 @@ fn dropped_things_never_come_back() {
     }
     assert!(r.apply(Action::GearTo(STOP)).is_ok());
     for _ in 0..400 { r.tick(); }
-    assert!(r.apply(Action::Kneel).is_err(), "捨てた容器は拾えない");
+    assert!(r.apply(Action::Kneel).is_err(), "捨てた荷物は拾えない");
     r.apply(Action::Weapon(0)).unwrap();
     assert!(r.apply(Action::Fire).is_err());
 }
@@ -245,7 +245,7 @@ fn tables_are_closed() {
 fn every_incident_changes_something() {
     for d in INCIDENTS {
         let mut r = Run::new(&Mission { wear: Wear::NEW, ..MISSIONS[1].clone() }, 1);
-        assert!((d.ok)(&r.mech), "{} は無傷の帰路で起きない", d.id);
+        assert!((d.ok)(&r.mech), "{} は無傷の帰り道で起きない", d.id);
         let key = |r: &Run| (r.mech.wear, r.mech.slip, r.foes.len(), r.mech.env.shift);
         let a = key(&r);
         let g = r.mech.env.gust;
@@ -389,7 +389,7 @@ fn every_kit_changes_the_machine() {
         for (i, a) in got.iter().enumerate() { assert!(!got[..i].contains(a), "{}: {got:?}", bay.name); }
     }
 }
-/// 艀のそばに落とした容器は、[K] で先に拾える。拾わずに終わらせない
+/// 回収船のそばに落とした荷物は、[K] で先に拾える。拾わずに終わらせない
 #[test]
 fn cargo_dropped_at_the_barge_comes_first() {
     let mut r = Run::new(&MISSIONS[0], 1);
@@ -401,7 +401,7 @@ fn cargo_dropped_at_the_barge_comes_first() {
     let _ = r.apply(Action::GearTo(STOP));
     for _ in 0..200 { r.tick(); }
     let f = Foresight::default();
-    assert!(!r.mech.carry && caution(&r, &f).unwrap().what.key.contains("容器"), "案内は容器が先");
+    assert!(!r.mech.carry && caution(&r, &f).unwrap().what.key.contains("荷物"), "案内は荷物が先");
     r.apply(Action::Kneel).unwrap();
     assert!(r.mech.carry && !r.over(), "先に拾う");
     r.apply(Action::Kneel).unwrap();
@@ -415,7 +415,7 @@ fn lost_run_is_not_paid() {
     let _ = r.apply(Action::Abandon);
     assert!(r.over() && score::ledger(&r, false).iter().all(|q| q.1 <= 0));
 }
-/// 露見の内訳を足すと、表示する合計になる。しきい値は、隠せない分だけ低い
+/// 発見度の内訳を足すと、表示する合計になる。しきい値は、隠せない分だけ低い
 #[test]
 fn exposure_adds_up() {
     for m in every_mission() {
@@ -476,7 +476,7 @@ fn a_refusal_changes_nothing() {
     }
     assert!(refused > 500);
 }
-/// 自分で捨てた容器は拾い直せない。倒れている間に捨てても同じ
+/// 自分で捨てた荷物は拾い直せない。倒れている間に捨てても同じ
 #[test]
 fn jettisoned_cargo_is_gone() {
     let mut r = Run::new(&MISSIONS[0], 1);
@@ -561,11 +561,11 @@ fn the_first_shot_follows_the_same_odds() {
         (v.iter().map(|x| x.0).sum::<f64>() / n, v.iter().map(|x| x.1).sum::<f64>() / n)
     };
     let (fast, still, caught) = (go(4, 0.65), go(STOP, 0.65), go(STOP, 1.0));
-    println!("速歩 {fast:?}  停止 {still:?}  停止して丸見え {caught:?}");
+    println!("早足 {fast:?}  停止 {still:?}  停止して丸見え {caught:?}");
     assert!(fast.0 > 0.1 && fast.0 < 0.6 && fast.0 < still.0 && caught.0 > 0.95);
     for q in [fast, still, caught] { assert!((q.0 - q.1).abs() < 0.10, "見せた割合と違う: {q:?}"); }
 }
-/// 着いた後の「膝をつけ」と、容器のそばの「抱えろ」は、他の注意に隠れない
+/// 着いた後の「膝をつけ」と、荷物のそばの「抱えろ」は、他の注意に隠れない
 #[test]
 fn arrival_is_never_hidden_by_other_cautions() {
     let f = Foresight::default();
@@ -652,12 +652,30 @@ fn neither_start_is_always_better() {
     println!("通常 {a:.2?}  短縮 {b:.2?}");
     assert!((a.1 - b.1).abs() < 500.0, "釣り合っていない");
 }
-/// 最初の任務は、何も操作しなくても艀まで歩き着く。何が起きたか分からないまま負けない
+/// 最初の任務は、何も操作しなくても回収船まで歩き着く。何が起きたか分からないまま負けない
 #[test]
 fn the_first_mission_forgives_doing_nothing() {
     let m = mission("MSN00");
     let ok = bot::share(100, |s| { let mut r = Run::new(m, s as u64); while !r.over() && !r.home && r.t < 300.0 { r.tick(); } r.home && r.falls == 0 });
     assert!(ok.iter().filter(|x| **x).count() >= 95, "{ok:?}");
+}
+/// 最初の任務で見つかりやすいまま歩いていれば、狙われる前に隠れ方を言う。従えば、最初の1発は狙われもしない
+#[test]
+fn hiding_is_suggested_before_the_first_aim() {
+    let walk = |obey: bool| {
+        let mut r = Run::new(mission("MSN00"), 1);
+        let (mut said, mut aimed) = (None, None);
+        r.apply(Action::GearTo(3)).unwrap();
+        while !r.over() && !r.home && aimed.is_none() && r.t < 60.0 {
+            if r.aimed_at().is_some() { aimed = Some(r.t); }
+            if let Some(a) = coach::advice(&r, &Foresight::default()).filter(|a| a.msg.key.contains("隠れる")) { said.get_or_insert(r.t); if obey { r.apply(a.act.unwrap()).unwrap(); } }
+            r.tick();
+        }
+        (said, aimed)
+    };
+    let (said, aimed) = walk(false);
+    assert!(aimed.unwrap() - said.unwrap() > 5.0, "{said:?} {aimed:?}");
+    assert!(walk(true).1.is_none_or(|t| t > aimed.unwrap() + 3.0));
 }
 /// 出発前の説明は、どの任務でも、目的と最初の一手を言う。値は任務の条件と食い違わない
 #[test]
@@ -810,9 +828,9 @@ fn the_briefing_is_true_on_the_blockade() {
     let text = |r: &Run| coach::brief(r).risks.iter().map(|q| said(&q.1)).collect::<String>();
     assert!(text(&r).contains("主砲基部"));
     let r = Run::new(&Mission { wear: Wear { arms: [false, true], ..m.wear }, ..m.clone() }, 1);
-    assert!(!text(&r).contains("主砲基部") && text(&r).contains("煙"));
+    assert!(!text(&r).contains("主砲基部") && text(&r).contains("スモーク"));
 }
-/// 片方を隔離している時に、もう片方の隔離は勧めない。両脚の力が失われる
+/// 片方を遮断している時に、もう片方の遮断は勧めない。両脚の力が失われる
 #[test]
 fn never_advises_isolating_both_systems() {
     let mut r = Run::new(&Mission { wear: Wear { leak: [1.0, 1.8], ..Wear::HURT }, ..MISSIONS[0].clone() }, 1);
@@ -843,10 +861,10 @@ fn speed_advice_is_consistent() {
     let next = said(&coach::next_time(&r).unwrap());
     let gear = GEARS.iter().map(|g| g.0).find(|g| first.contains(*g)).unwrap();
     assert!(next.contains(gear), "{first} / {next}");
-    // 冷えた油では微速より上を、傷んだ膝では危ない段を勧めない
+    // 冷えた油では徐行より上を、傷んだ膝では危ない段を勧めない
     let r = Run::with(&FULL, Some(Kit { quick: true, ..Kit::default() }), 1);
     let s = said(&coach::brief(&r).first);
-    assert!(!s.contains("巡航") && !s.contains("速歩") && !s.contains("強行"), "{s}");
+    assert!(!s.contains("巡航") && !s.contains("早足") && !s.contains("全速"), "{s}");
     for knee in [0.5, 0.6, 0.72, 0.85, 1.0] { for m in &MISSIONS {
         let r = Run::new(&Mission { wear: Wear { knee: [1.0, knee], ..Wear::HURT }, ..m.clone() }, 1);
         let s = said(&coach::brief(&r).first);
@@ -902,10 +920,10 @@ fn the_advice_shoots_first_on_the_blockade() {
 fn no_single_key_is_a_hidden_trap() {
     let t = 5f64.to_radians();
     let on = |s| vec![Action::Set(s, true)];
-    let acts: Vec<(&str, Vec<Action>)> = vec![("W", vec![Action::Gear(1)]), ("S", vec![Action::Gear(-1)]), ("X", vec![Action::GearTo(STOP)]), ("後進", vec![Action::GearTo(0)]), ("B入", on(Switch::Brace)), ("B切", vec![Action::Set(Switch::Brace, false)]),
+    let acts: Vec<(&str, Vec<Action>)> = vec![("W", vec![Action::Gear(1)]), ("S", vec![Action::Gear(-1)]), ("X", vec![Action::GearTo(STOP)]), ("後退", vec![Action::GearTo(0)]), ("B入", on(Switch::Brace)), ("B切", vec![Action::Set(Switch::Brace, false)]),
         ("D4回", vec![Action::Turn(t); 4]), ("A4回", vec![Action::Turn(-t); 4]), ("T", vec![Action::Face]), ("撃つ", vec![Action::Weapon(0), Action::Fire]), ("煙", vec![Action::Weapon(2), Action::Fire]),
         ("捨1", vec![Action::Drop(0)]), ("捨2", vec![Action::Drop(1)]), ("捨3", vec![Action::Drop(2)]), ("捨4", vec![Action::Drop(3)]), ("I", on(Switch::Isolate(Side::R)))];
-    let poses = [("停止", STOP, false), ("微速", 2, false), ("巡航", 3, false), ("速歩", 4, false), ("後進", 0, false), ("踏張", STOP, true)];
+    let poses = [("停止", STOP, false), ("徐行", 2, false), ("巡航", 3, false), ("早足", 4, false), ("後退", 0, false), ("踏張", STOP, true)];
     for m in MISSIONS.iter().filter(|m| ["MSN00", "MSN01"].contains(&m.id.as_ref())) { for (pose, gear, brace) in poses { for (name, a) in &acts {
         let v: Vec<bool> = bot::share(24, |j| {
             let mut r = Run::new(m, j as u64);
@@ -917,7 +935,7 @@ fn no_single_key_is_a_hidden_trap() {
             // 画面が危ないと言っている操作は、落とし穴ではない
             if *name == "W" && gear_risk(&r, (r.gear + 1).min(GEARS.len() - 1)) == 2 { return None; }
             if *name == "撃つ" && ask(&r, What::Fire, 256, 0).is_some_and(|q| q.solve().p() > 0.2) { return None; }
-            if *name == "I" && r.gear > 3 { let q = coach::advice(&r, &Foresight::default()).unwrap(); assert!(!matches!(q.act, Some(Action::Set(Switch::Isolate(_), _))), "速歩のまま隔離を勧めない"); return None; }
+            if *name == "I" && r.gear > 3 { let q = coach::advice(&r, &Foresight::default()).unwrap(); assert!(!matches!(q.act, Some(Action::Set(Switch::Isolate(_), _))), "早足のまま遮断を勧めない"); return None; }
             for x in a { let _ = r.apply(*x); }
             for _ in 0..600 { r.tick(); }
             Some(r.falls > 0)
@@ -939,7 +957,7 @@ fn bracing_is_worth_it_for_the_big_gun() {
             assert_eq!(r.falls, 0);
             r.apply(Action::Fire).unwrap();
             // 主砲を踏ん張らずに撃った時だけ、何が起きたかを知らせる
-            assert_eq!(r.drain().iter().any(|e| matches!(e, Event::Log("HYD", _, m) if m.key.contains("逃し弁"))), !brace && gun == 0);
+            assert_eq!(r.drain().iter().any(|e| matches!(e, Event::Log("HYD", _, m) if m.key.contains("安全弁"))), !brace && gun == 0);
             for _ in 0..500 { r.tick(); }
             r.falls > 0
         });
@@ -997,7 +1015,7 @@ fn the_free_ride_world_never_runs_out() {
     for k in -30..30i32 { for c in [[0.0, k as f64 * 70.0], [-100.0 * (k.rem_euclid(9)) as f64, k as f64 * 70.0], [-40.0 * (k + 30) as f64, 700.0]] { let mut r = Run::ride(false, 1); r.mech.st.c = c; r.tick(); if c[1] > 520.0 || c[1] < -20.0 {
         assert!(!r.map.blocks.iter().any(|b| b.lo[2] < 6.0 && b.lo[0] < c[0] as f32 + 4.0 && b.hi[0] > c[0] as f32 - 4.0 && b.lo[1] < c[1] as f32 + 4.0 && b.hi[1] > c[1] as f32 - 4.0), "{c:?}"); } } }
 }
-/// 1本を符号にして読み戻すと、同じ結果をなぞれる。貼り付けた文章に混じっていてもよい
+/// 1本をコードにして読み戻すと、同じ結果をなぞれる。貼り付けた文章に混じっていてもよい
 #[test]
 fn a_replay_survives_the_trip() {
     let kit = Kit { bays: [1, 0, 1, 0, 2, 3], quick: true };
@@ -1006,7 +1024,7 @@ fn a_replay_survives_the_trip() {
         let tape = bot::fly(&mut a, plan);
         let p = Replay::of(&a, kit, 1, &tape, (a.t / DT).round() as u64, a.fingerprint()).unwrap();
         let s = p.code();
-        println!("{} 操作{} 符号{}字", m.id, tape.len(), s.len());
+        println!("{} 操作{} コード{}字", m.id, tape.len(), s.len());
         let q = Replay::parse(&format!("見て🟩\n{s}\n#STEELIGNITION")).unwrap();
         assert_eq!((&q.id, q.kit, &q.tape, q.points, q.home), (&p.id, kit, &tape, score::points(&a, false), a.won()));
         assert!((q.clock - a.clock).abs() < 0.006);
@@ -1020,7 +1038,7 @@ fn a_replay_survives_the_trip() {
     assert_eq!(Replay::parse("SI1"), Err(NONE));
     assert_eq!(Replay::parse(""), Err(NONE));
 }
-/// 操作の種類を全部、符号に書いて読み戻せる
+/// 操作の種類を全部、コードに書いて読み戻せる
 #[test]
 fn every_action_fits_in_a_replay() {
     let mut r = Rng::new(5);

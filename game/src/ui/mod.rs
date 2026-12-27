@@ -116,13 +116,13 @@ fn notice(cv: &mut Canvas, s: &str) {
 /// 停止中の選択肢。いまできることだけを並べる
 fn pause(cv: &mut Canvas, a: &App, sos: bool) {
     let live = matches!(a.scene, Scene::Play(_));
-    let deal = a.breaks_contract();
-    let mut v: Vec<(&str, &str)> = vec![("Esc", "再開")];
+    let keep = a.can_park();
+    let mut v: Vec<(&str, &str)> = vec![("Esc", if live { "操縦に戻る" } else { "戻る" })];
     if live && !a.play.as_ref().is_some_and(|s| s.contract()) { v.push(("R", "同じ条件でやり直す")); }
     if live && a.can_abandon() { v.push(if sos { ("Enter", "救難信号を出して退く(未帰還になる)") } else { ("U", "救難信号を出す(未帰還になる)") }); }
     v.push(("O", "設定"));
-    v.push(("M", if deal { "出撃を中断してタイトルへ(契約の得点 -500)" } else { "タイトルへ" }));
-    v.push(("Q", if deal { "出撃を中断して終了(契約の得点 -500)" } else { "終了" }));
+    v.push(("M", if keep { "中断してタイトルへ(続きから再開できる)" } else { "タイトルへ" }));
+    v.push(("Q", if keep { "中断して終了(続きから再開できる)" } else { "終了" }));
     let w = v.iter().map(|q| sw(tr(q.1))).max().unwrap() as i32 + 16;
     let h = v.len() as i32 * 2 + 3;
     let (x, y) = ((cv.w as i32 - w) / 2, (cv.h as i32 - h) / 2);
@@ -146,11 +146,11 @@ fn setup(cv: &mut Canvas, a: &App, row: usize) {
     }
     cv.put(x + 4, y + h - 3, "[↑][↓] 選ぶ   [←][→] 変える   [Esc] 戻る", DIM, None);
 }
-/// リプレイの符号を貼る欄。長いので、最後の数十字と文字数だけを出す
+/// リプレイコードを貼る欄。長いので、最後の数十字と文字数だけを出す
 fn paste(cv: &mut Canvas, a: &App) {
     let w = 104.min(cv.w as i32 - 8);
     let (x, y) = ((cv.w as i32 - w) / 2, cv.h as i32 / 2 - 6);
-    cv.panel(x, y, w, 12, "REPLAY  符号を貼る", CMD);
+    cv.panel(x, y, w, 12, "REPLAY  コードを貼る", CMD);
     cv.put(x + 4, y + 2, "Ctrl+V か右クリックで貼り付ける。前後に文章が付いたままでよい。", TEXT, None);
     // 端末ごとに幅の違う字を枠に出さない
     let s: Vec<char> = a.paste.chars().map(|c| if c.is_ascii_graphic() { c } else { ' ' }).collect();
@@ -169,8 +169,8 @@ fn header(cv: &mut Canvas, a: &App, mode: &str) {
     let x = cv.put(0, 0, " STEEL IGNITION ", BG, Some(GREEN));
     let play = a.play.as_ref().filter(|_| matches!(a.scene, Scene::Play(_) | Scene::Review { .. }));
     match play {
-        Some(s) => { cv.put(x + 1, 0, &t!("KRG-7 篝  {0}t   {1} {2}   {3}{4}", format!("{:.1}", s.run.mech.weight()), s.run.m.id, s.run.m.name, mode, (if a.slowed() || s.focus > 0.0 { "   x0.25" } else { "" })), TEXT, None); }
-        None => { cv.put(x + 1, 0, &t!("KRG-7 篝   {0}", mode), TEXT, None); }
+        Some(s) => { cv.put(x + 1, 0, &t!("KRG-7 カガリ  {0}t   {1} {2}   {3}{4}", format!("{:.1}", s.run.mech.weight()), s.run.m.id, s.run.m.name, mode, (if a.slowed() || s.focus > 0.0 { "   x0.25" } else { "" })), TEXT, None); }
+        None => { cv.put(x + 1, 0, &t!("KRG-7 カガリ   {0}", mode), TEXT, None); }
     }
     let Some(s) = play else { return };
     // 計時。区間を通るたびに、自分の記録との差を出す
@@ -189,7 +189,7 @@ fn header(cv: &mut Canvas, a: &App, mode: &str) {
 }
 /// 操作一覧。中身はキーの表そのもの
 fn help(cv: &mut Canvas) {
-    let read: [(&str, &str); 6] = [("×  ●", "重心と捕捉点。●へ足を置けば止まれる"), ("○  □", "足が届く限界と足裏。水色は次の着地点"), ("─", "これから1歩ぶんの重心の動き"), ("◇", "踏ん張った時の足場。[B] の間だけ出る"), ("◆ ◇ ▣", "地図: 見えている敵、見失った敵、艀"), ("水色 橙", "先読みの線: 中央の見通し、下位5%の見通し")];
+    let read: [(&str, &str); 6] = [("×  ●", "重心とバランス点。●へ足を置けば止まれる"), ("○  □", "足が届く限界と足裏。水色は次の着地点"), ("─", "これから1歩ぶんの重心の動き"), ("◇", "踏ん張った時の足場。[B] の間だけ出る"), ("◆ ◇ ▣", "地図: 見えている敵、見失った敵、回収船"), ("水色 橙", "先読みの線: 中央の見通し、下位5%の見通し")];
     let k: Vec<&keys::Row> = keys::DRIVE.iter().collect();
     let down: Vec<&keys::Row> = keys::DOWN.iter().filter(|r| !k.iter().any(|q| q.keys == r.keys)).collect();
     let (w, h) = (82, (k.len() + down.len()) as i32 + 17);

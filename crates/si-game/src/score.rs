@@ -21,7 +21,7 @@ pub fn ledger(r: &Run, contract: bool) -> Vec<(Msg, i32)> {
     if paid && r.left > 0.0 { v.push(("期限内の加算".into(), ONTIME)); }
     for (i, n) in r.used.iter().enumerate().filter(|q| *q.1 > 0) { let d = weapon(&r.mech, i); v.push((msg!("{0} x{1}", d.round, n), -(*n as i32) * d.price)); }
     v.push(("燃料".into(), -(r.burnt * 400.0) as i32));
-    for (i, _, fee) in r.dropped.iter().filter(|d| d.2 > 0) { if !contract || DROPS[*i].id == "fuel" { v.push((msg!("{0} 投棄", DROPS[*i].name), -fee)); } }
+    for (i, _, fee) in r.dropped.iter().filter(|d| d.2 > 0) { if !contract || DROPS[*i].id == "fuel" { v.push((msg!("{0} 廃棄分", DROPS[*i].name), -fee)); } }
     if !contract {
         for q in REPAIRS.iter().filter(|q| q.billed && (q.needed)(&r.mech.wear) && !(q.needed)(&r.start)) { v.push((q.name.into(), -q.price)); }
         if r.hits > 0 { v.push((msg!("脚部 被弾 x{0}", r.hits), -240 * r.hits as i32)); }
@@ -42,7 +42,7 @@ pub fn points(r: &Run, contract: bool) -> i32 { parts(r, contract).iter().sum::<
 pub fn rank(p: i32, table: &[i32; 4]) -> char { ['S', 'A', 'B', 'C'].into_iter().zip(table).find(|q| p >= *q.1).map_or('D', |q| q.0) }
 /// 次の評価と、そこまでの点
 pub fn to_next(p: i32, table: &[i32; 4]) -> Option<(char, i32)> { ['S', 'A', 'B', 'C'].into_iter().zip(table).rev().find(|q| p < *q.1).map(|q| (q.0, q.1 - p)) }
-/// 記録の区分。真 = 完全帰還(荷物あり・転倒なし・投棄なし)
+/// 記録の区分。真 = 完全帰還(荷物あり・転倒なし・捨てた物なし)
 pub fn clean(r: &Run) -> bool { r.won() && r.mech.carry && r.falls == 0 && r.dropped.is_empty() }
 /// 修理の合計額
 pub fn cost(picks: &[usize]) -> i32 { picks.iter().map(|i| REPAIRS[*i].price).sum() }

@@ -15,6 +15,16 @@ fn flags_answer_and_unknown_ones_fail() {
     let bad = run(&["--moon"], None);
     assert!(!bad.status.success() && String::from_utf8_lossy(&bad.stderr).contains("--shot"));
 }
+/// 途中の先読みを粗くしても、写る1枚は細かい
+#[test]
+fn a_shot_is_quick_on_the_way_and_sharp_at_the_end() {
+    for n in ["16", "256"] {
+        let o = run(&["--shot", "--lang", "en", "--paths", n, "--keys", r"~~~~~~\n\nwww.."], None);
+        let s = String::from_utf8_lossy(&o.stdout);
+        assert!(o.status.success() && s.contains("1024 runs x4"), "{s}");
+    }
+    assert!(!run(&["--shot", "--paths", "x"], None).status.success());
+}
 /// 撮影は、記録を読んでも書かない
 #[test]
 fn a_shot_reads_but_never_writes_records() {
