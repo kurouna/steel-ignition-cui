@@ -69,9 +69,13 @@ In the hangar and between contract legs you can also tune the gait: cooler knees
 | `Tab` | Target part | `R` | Radiator |
 | `V` / `G` | Sensor / dot style | `K` | Pick up the container, kneel at the barge |
 | `N` | Show or hide the next-move hint | `M` | Sound on or off |
-| `H` / `Esc` | Help / pause | `:` | Type a command, such as `iso b` |
+| `H` / `Esc` | Help / pause | `:` | Type a command. A list shows what you can type |
 
 If you are not sure what to do, read NEXT, just under the crosshair. It names the key worth pressing now. Time also slows down when a fall is close and the first time you are aimed at. Press `N` to turn both off.
+
+A green strip at the top of the view always shows how far your destination is and which way to turn. The green column in the world marks the spot.
+
+You can stop in the middle of a mission. Leave with `Esc` or just close the window: choose the same mission on the title screen and you are back where you left off. `R` starts it over (not in a contract).
 
 ![After action review](docs/screens/en-review.png)
 
@@ -85,7 +89,7 @@ Press `C` to copy a code that holds the whole run. Anyone can paste it into "Wat
 
 ![Title screen](docs/screens/en-title.png)
 
-Records and the contract in progress are saved in `%APPDATA%\steel-ignition\profile.txt` on Windows and `~/.config/steel-ignition/profile.txt` on Linux. The game never uses the network.
+Records, unfinished missions and contracts are saved in `%APPDATA%\steel-ignition\profile.txt` on Windows and `~/.config/steel-ignition/profile.txt` on Linux. The game never uses the network.
 
 ## Add content
 
@@ -118,9 +122,9 @@ python tools/record/record.py frames.bin docs/demo.gif --gif 2330,2975,4,1200,1.
 
 ## Limits
 
-- Only Windows 11 has been tested by hand. The Linux build passes the automated tests on GitHub Actions, but nobody has checked how it looks in a real terminal. macOS is untested.
+- The author tests by hand on Windows 11. A player has reported finishing the first mission with the Linux build in a virtual terminal (240×60). The macOS build (Apple silicon) has only passed the automated tests on GitHub Actions. It is not signed, so macOS blocks it the first time.
 - No native speaker has checked the English, Chinese or Korean text yet. Corrections are welcome.
-- Sound works on Windows only. The Linux build is silent.
+- On Linux, sound needs one of `pacat`, `pw-cat` or `aplay`. Nobody has listened to it yet. The macOS build is silent.
 
 ## License
 

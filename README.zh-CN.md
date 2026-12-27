@@ -69,9 +69,13 @@ cargo run --release
 | `Tab` | 瞄准部位 | `R` | 散热器 |
 | `V` / `G` | 传感器 / 点的画法 | `K` | 抱起货箱，在驳船处跪下 |
 | `N` | 显示或隐藏“下一步”提示 | `M` | 声音开关 |
-| `H` / `Esc` | 操作列表 / 暂停 | `:` | 输入命令，例如 `iso b` |
+| `H` / `Esc` | 操作列表 / 暂停 | `:` | 输入命令。会列出所有可用命令 |
 
 拿不准时，看准星下方的“下一步”，那里会显示现在该按的键。快要跌倒时和第一次被瞄准时，时间也会自动变慢。熟悉之后可以按 `N` 关闭。
+
+视野上方的绿色横条始终显示到目的地的距离和该转的方向。视野中竖立的绿色光柱就是目的地。
+
+任务可以中途停下。按 `Esc` 离开，或者直接关闭窗口，之后在标题画面选择同一个任务，就会从中断处继续。按 `R` 可以从头开始（合约除外）。
 
 ![事后检证](docs/screens/zh-review.png)
 
@@ -85,7 +89,7 @@ cargo run --release
 
 ![标题画面](docs/screens/zh-title.png)
 
-记录和进行中的合约，在 Windows 上保存在 `%APPDATA%\steel-ignition\profile.txt`，在 Linux 上保存在 `~/.config/steel-ignition/profile.txt`。游戏不使用网络。
+记录、中途的任务和合约，在 Windows 上保存在 `%APPDATA%\steel-ignition\profile.txt`，在 Linux 上保存在 `~/.config/steel-ignition/profile.txt`。游戏不使用网络。
 
 ## 增加内容
 
@@ -118,9 +122,9 @@ python tools/record/record.py frames.bin docs/demo.gif --gif 2330,2975,4,1200,1.
 
 ## 目前的限制
 
-- 由人实际操作确认过的只有 Windows 11。Linux 版只经过 GitHub Actions 的自动测试，还没有在真实终端里确认显示效果。macOS 尚未测试。
+- 作者亲自操作确认过的是 Windows 11。有玩家反馈，Linux 版可以在虚拟终端(240×60)里完整通过第一个任务。macOS 版(Apple 芯片)只经过 GitHub Actions 的自动测试，还没有在真实终端里确认。由于没有签名，首次启动会被 macOS 拦截。
 - 英语、中文和韩语译文还没有经过母语者检查，欢迎指正。
-- 只有 Windows 上有声音，Linux 版没有声音。
+- Linux 上需要装有 `pacat`、`pw-cat`、`aplay` 之一才有声音，实际效果还没有人听过。macOS 版没有声音。
 
 ## 许可证
 
