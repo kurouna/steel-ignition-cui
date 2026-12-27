@@ -111,7 +111,8 @@ pub struct State {
 /// 足裏を囲む多角形。先読みが1歩ごとに作るので、場所を毎回借りずに済む形で持つ
 #[derive(Clone, Copy, Default)]
 pub struct Hull { at: [V2; 16], n: usize }
-impl Hull { fn push(&mut self, p: V2) { self.at[self.n] = p; self.n += 1; } }
+// 頂点を増やす時は at も広げる
+impl Hull { fn push(&mut self, p: V2) { debug_assert!(self.n < self.at.len()); self.at[self.n] = p; self.n += 1; } }
 impl std::ops::Deref for Hull { type Target = [V2]; fn deref(&self) -> &[V2] { &self.at[..self.n] } }
 impl std::ops::DerefMut for Hull { fn deref_mut(&mut self) -> &mut [V2] { &mut self.at[..self.n] } }
 

@@ -7,6 +7,8 @@
 pub const RATE: u32 = 48_000;
 
 mod mixer;
+// 鳴らす口の無い OS では、中身を使わない
+#[cfg_attr(not(any(windows, target_os = "linux", test)), allow(dead_code))]
 mod speaker;
 mod synth;
 pub use mixer::Mixer;

@@ -8,19 +8,26 @@ use std::time::{Duration, Instant};
 enum Say { Play(Cue), Bed(Bed), Hush }
 
 /// 音を出す装置。別の流れで鳴らすので、呼ぶ側は待たない
-pub struct Speaker { tx: Option<Sender<Say>>, hand: Option<JoinHandle<()>> }
+/// cut は、固まった相手を外から断ち切る
+pub struct Speaker { tx: Option<Sender<Say>>, hand: Option<JoinHandle<()>>, cut: Box<dyn Fn() + Send> }
 impl Speaker {
     /// 装置が無い・使えない・対応していない環境なら None
     #[cfg(windows)]
-    pub fn open() -> Option<Speaker> { Speaker::with(wave_out::Out::open) }
-    #[cfg(not(windows))]
-    pub fn open() -> Option<Speaker> { Speaker::with(|| pipe::Out::open(pipe::PLAYERS)) }
+    pub fn open() -> Option<Speaker> { Speaker::with(wave_out::Out::open, || {}) }
+    #[cfg(target_os = "linux")]
+    pub fn open() -> Option<Speaker> {
+        let leash = pipe::Leash::default();
+        let held = leash.clone();
+        Speaker::with(move || pipe::Out::open(pipe::PLAYERS, &held), move || leash.cut())
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    pub fn open() -> Option<Speaker> { None }
     pub fn play(&self, c: Cue) { self.say(Say::Play(c)); }
     pub fn bed(&self, b: Bed) { self.say(Say::Bed(b)); }
     pub fn hush(&self) { self.say(Say::Hush); }
     fn say(&self, s: Say) { if let Some(t) = &self.tx { let _ = t.send(s); } }
 
-    fn with<L: Line>(mut open: impl FnMut() -> Option<L> + Send + 'static) -> Option<Speaker> {
+    fn with<L: Line>(mut open: impl FnMut() -> Option<L> + Send + 'static, cut: impl Fn() + Send + 'static) -> Option<Speaker> {
         let (tx, rx) = std::sync::mpsc::channel();
         let (ok, opened) = std::sync::mpsc::channel();
         // 装置は、使う流れの中で開いて閉じる
@@ -32,7 +39,10 @@ impl Speaker {
             if let Some(l) = line { run(l, open, rx); }
         }).ok()?;
         // 開く所で固まる装置に付き合わない
-        opened.recv_timeout(Duration::from_secs(3)).ok()?.then_some(Speaker { tx: Some(tx), hand: Some(hand) })
+        match opened.recv_timeout(Duration::from_secs(3)) {
+            Ok(ok) => ok.then(|| Speaker { tx: Some(tx), hand: Some(hand), cut: Box::new(cut) }),
+            Err(_) => { cut(); None }
+        }
     }
 }
 impl Drop for Speaker {
@@ -41,7 +51,7 @@ impl Drop for Speaker {
         let Some(h) = self.hand.take() else { return };
         // 装置側で固まっていたら置いていく。ゲームの終了を止めない
         let from = Instant::now();
-        while !h.is_finished() { if from.elapsed() > Duration::from_secs(1) { return; } std::thread::sleep(Duration::from_millis(2)); }
+        while !h.is_finished() { if from.elapsed() > Duration::from_secs(1) { return (self.cut)(); } std::thread::sleep(Duration::from_millis(2)); }
         let _ = h.join();
     }
 }
@@ -100,17 +110,18 @@ fn run<L: Line>(first: L, mut open: impl FnMut() -> Option<L>, rx: std::sync::mp
 
 /// 端末に入っている再生の命令へ、標準入力から音を流す。ライブラリに頼らないので、静的リンクのまま動く。
 /// 命令が無い・音の装置が無い時は、開けなかったことにして黙る
-#[cfg(any(not(windows), test))]
+#[cfg(any(target_os = "linux", test))]
 mod pipe {
     use super::Line;
     use crate::RATE;
     use std::io::Write;
     use std::process::{Child, ChildStdin, Command, Stdio};
+    use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
 
     /// 試す順。どれも 48kHz・16ビット・左右の生の音を標準入力から読む。
     /// pw-cat の --raw は古い版に無く、その版は付けなくても生のまま読むので、最後にもう一度試す
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
     pub const PLAYERS: &[&[&str]] = &[
         &["pacat", "--playback", "--raw", "--format=s16le", "--rate=48000", "--channels=2", "--latency-msec=40", "--client-name=steel-ignition"],
         &["pw-cat", "--playback", "--raw", "--format=s16", "--rate=48000", "--channels=2", "--latency=40ms", "-"],
@@ -124,28 +135,44 @@ mod pipe {
     /// 音の装置が無ければ、命令はすぐに終わる。それを見届ける長さ
     const PROBE: Duration = Duration::from_millis(500);
 
+    /// 動いている命令の手綱。書き込みで固まっている流れの外からも止められる。真は、もう始めない印
+    #[derive(Clone, Default)]
+    pub struct Leash(Arc<Mutex<(Option<Child>, bool)>>);
+    impl Leash {
+        /// 命令を止め、これから先も始めさせない
+        pub fn cut(&self) { self.0.lock().unwrap().1 = true; self.end(); }
+        fn end(&self) { if let Some(mut c) = self.0.lock().unwrap().0.take() { let _ = c.kill(); let _ = c.wait(); } }
+        /// 動いている命令が無いか
+        pub fn idle(&self) -> bool { self.0.lock().unwrap().0.as_mut().is_none_or(|c| !matches!(c.try_wait(), Ok(None))) }
+    }
     /// from は最初の標本が鳴り始めた時刻、sent はそこから渡した標本の数
-    pub struct Out { child: Child, to: Option<ChildStdin>, from: Instant, sent: u64 }
+    pub struct Out { leash: Leash, to: Option<ChildStdin>, from: Instant, sent: u64 }
     impl Out {
-        pub fn open(players: &[&[&str]]) -> Option<Out> { players.iter().find_map(|p| Out::start(p)) }
-        fn start(p: &[&str]) -> Option<Out> {
+        pub fn open(players: &[&[&str]], leash: &Leash) -> Option<Out> { players.iter().find_map(|p| Out::start(p, leash)) }
+        fn start(p: &[&str], leash: &Leash) -> Option<Out> {
             let mut c = Command::new(p[0]);
             c.args(&p[1..]).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null());
             // 端末からの割り込みで、先に止まらないようにする
             #[cfg(unix)]
             std::os::unix::process::CommandExt::process_group(&mut c, 0);
-            let mut child = c.spawn().ok()?;
-            let mut o = Out { to: child.stdin.take(), child, from: Instant::now(), sent: 0 };
+            let to = {
+                let mut held = leash.0.lock().unwrap();
+                if held.1 { return None; }
+                let mut child = c.spawn().ok()?;
+                let to = child.stdin.take();
+                held.0 = Some(child);
+                to
+            };
+            let mut o = Out { leash: leash.clone(), to, from: Instant::now(), sent: 0 };
             // 無音を渡しながら待つ。受け取らずに終わる命令は使えない
             while o.from.elapsed() < PROBE { if !o.feed(&mut |b| b.fill(0)) { return None; } }
             Some(o)
         }
         fn head(&self) -> Duration { Duration::from_secs_f64(self.sent as f64 / RATE as f64) }
-        fn gone(&mut self) -> bool { !matches!(self.child.try_wait(), Ok(None)) }
     }
     impl Line for Out {
         fn feed(&mut self, fill: &mut dyn FnMut(&mut [i16])) -> bool {
-            if self.gone() { return false; }
+            if self.leash.idle() { return false; }
             let now = self.from.elapsed();
             // 計算に押されて遅れた分は取り戻さない。まとめて渡すと、その長さだけずっと遅れて鳴る
             if let Some(late) = now.checked_sub(self.head()) { self.from += late; }
@@ -164,8 +191,8 @@ mod pipe {
             // 入力を閉じれば、鳴らし終えて自分から終わる。終わらなければ止める
             self.to = None;
             let t = Instant::now();
-            while !self.gone() { if t.elapsed() > Duration::from_millis(300) { let _ = self.child.kill(); break; } std::thread::sleep(Duration::from_millis(5)); }
-            let _ = self.child.wait();
+            while !self.leash.idle() && t.elapsed() < Duration::from_millis(300) { std::thread::sleep(Duration::from_millis(5)); }
+            self.leash.end();
         }
     }
 }
@@ -307,7 +334,7 @@ mod tests {
         let n: [Arc<AtomicUsize>; 3] = Default::default();
         let [fed, loud, closed] = n.clone();
         let mut lives = lives.into_iter();
-        (Speaker::with(move || lives.next().map(|left| Fake { left, fed: fed.clone(), loud: loud.clone(), closed: closed.clone() })), n)
+        (Speaker::with(move || lives.next().map(|left| Fake { left, fed: fed.clone(), loud: loud.clone(), closed: closed.clone() }), || {}), n)
     }
     fn until(what: &str, f: impl Fn() -> bool) { let t = Instant::now(); while !f() { assert!(t.elapsed() < Duration::from_secs(6), "{what}"); std::thread::sleep(Duration::from_millis(2)); } }
 
@@ -356,8 +383,8 @@ mod tests {
         // 無い命令と、すぐ終わる命令は飛ばす
         let quits: &[&str] = if cfg!(windows) { &["where", "/Q", "cmd"] } else { &["true"] };
         // 他の試験で混んでいると、終わるまでが見届ける長さを超えることがある
-        assert!((0..10).any(|_| pipe::Out::open(&[&["si-no-such-player"], quits]).is_none()));
-        let mut o = pipe::Out::open(&[&["si-no-such-player"], SINK]).unwrap();
+        assert!((0..10).any(|_| pipe::Out::open(&[&["si-no-such-player"], quits], &Default::default()).is_none()));
+        let mut o = pipe::Out::open(&[&["si-no-such-player"], SINK], &Default::default()).unwrap();
         let (t, mut n) = (Instant::now(), 0);
         while t.elapsed() < Duration::from_millis(500) { assert!(o.feed(&mut |b| { b.fill(1000); n += 1; })); }
         // 10ms ずつなので約50回。書けるだけ書くと、鳴るのがどんどん遅れる
@@ -371,6 +398,18 @@ mod tests {
         let t = Instant::now();
         drop(o);
         assert!(t.elapsed() < Duration::from_secs(2));
+    }
+    /// 受け取らないまま固まった命令に付き合わず、裏にも残さない
+    #[test]
+    fn a_stuck_player_is_not_left_behind() {
+        const STUCK: &[&str] = if cfg!(windows) { &["ping", "-n", "60", "127.0.0.1"] } else { &["sleep", "60"] };
+        let leash = pipe::Leash::default();
+        let (a, b) = (leash.clone(), leash.clone());
+        let t = Instant::now();
+        assert!(Speaker::with(move || pipe::Out::open(&[STUCK], &a), move || b.cut()).is_none());
+        assert!(t.elapsed() < Duration::from_secs(5) && leash.idle());
+        // 見放した後は、次の命令も始めない
+        assert!(pipe::Out::open(&[SINK], &leash).is_none());
     }
     /// 本物の装置に無音を渡し、実際に消化されることまで見る。開けただけでは、書き込みが断られていても気づけない
     #[cfg(windows)]
