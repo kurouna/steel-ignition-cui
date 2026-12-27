@@ -1,5 +1,5 @@
-# main への push と PR では、Windows と Linux の両方で試験とビルドまで。
-# vX.Y.Z のタグを push した時だけ、両方が通った後に GitHub Releases へ置く。
+# main への push と PR では、Windows・Linux・macOS で試験とビルドまで。
+# vX.Y.Z のタグを push した時だけ、全部が通った後に GitHub Releases へ置く。
 name: release
 
 on:
@@ -31,6 +31,7 @@ jobs:
           - { name: windows, os: windows-latest, target: x86_64-pc-windows-msvc, flags: "-C target-feature=+crt-static" }
           # musl で全部を含めるので、glibc の版が古い配布版でもそのまま動く
           - { name: linux, os: ubuntu-latest, target: x86_64-unknown-linux-musl, flags: "" }
+          - { name: macos, os: macos-latest, target: aarch64-apple-darwin, flags: "" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -56,7 +57,7 @@ jobs:
         run: |
           x=target/${{ matrix.target }}/release/steel-ignition
           "$x" --version
-          "$x" --shot --lang en --keys '~~~~~~\n\nwww....' > shot.txt
+          time "$x" --shot --lang en --keys '~~~~~~\n\nwww....' > shot.txt
           [ "$(wc -l < shot.txt)" -eq 72 ] && grep -q FORESIGHT shot.txt
 
       - name: まとめる(Windows)
@@ -75,6 +76,13 @@ jobs:
           # 実行権を保つため tar にする
           tar -czf out/steel-ignition-linux-x86_64.tar.gz --owner=0 --group=0 LICENSE -C "$(dirname "$x")" steel-ignition
           cd out && sha256sum steel-ignition-linux-x86_64.tar.gz > steel-ignition-linux-x86_64.tar.gz.sha256
+
+      - name: まとめる(macOS)
+        if: matrix.name == 'macos'
+        run: |
+          mkdir out
+          tar -czf out/steel-ignition-macos-arm64.tar.gz -C "$PWD" LICENSE -C "$PWD/target/${{ matrix.target }}/release" steel-ignition
+          cd out && shasum -a 256 steel-ignition-macos-arm64.tar.gz > steel-ignition-macos-arm64.tar.gz.sha256
 
       - uses: actions/upload-artifact@v7
         with:
