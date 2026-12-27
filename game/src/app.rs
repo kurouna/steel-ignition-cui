@@ -525,7 +525,7 @@ impl App {
             }
         }
         match keys::find(if s.run.down() { keys::DOWN } else { keys::DRIVE }, k) {
-            Some(Do::Act(f)) => { let a = f(&s.run); if let Err(m) = s.act(a) { (c.reply, c.reply_age) = (i18n::say(&m), 0.0); self.cues.push(Cue::Refuse); } }
+            Some(Do::Act(f)) => { let a = f(&s.run); if let Err(m) = s.press(a) { (c.reply, c.reply_age) = (i18n::say(&m), 0.0); self.cues.push(Cue::Refuse); } }
             Some(Do::Ui(u)) => match u {
                 Ui::Drops => { c.drops = true; let n = s.oracle.paths(); s.ahead.compare_drops(&s.run, n); }
                 Ui::Command => c.cmdline = Some(String::new()),

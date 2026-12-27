@@ -11,6 +11,9 @@ pub enum Kind { Solo, Contract, Training, Ride, Example, Replay }
 
 /// 危険が迫った時に、考える時間を作る [秒] と、次に働くまでの間
 const FOCUS: (f64, f64) = (1.6, 10.0);
+/// 曲がるキーで、機体の向きより先へ送れる目標の角度 [rad]。離した後に回り続けるのは、この分まで。
+/// 視界に入る [CMD] の印から外れない広さにする
+const LEAD: f64 = PI / 6.0;
 /// 立った時の目の高さ [m]
 const EYE: f64 = 7.0;
 
@@ -78,10 +81,25 @@ impl Session {
         // 前の武器や前の重さで出した答えを、いまの値として見せない
         if self.run.dropped.len() != drops { self.ahead.reset(); } else if self.run.weapon != gun { self.ahead.rearm(); }
         if a == Action::Kneel {
-            match &r { Ok(_) => self.bow = 1.6, Err(m) => self.rec.cheer = Some(Cheer { t: self.run.t, lv: si_game::Lv::Caution, msg: m.clone() }) }
+            match &r { Ok(_) => self.bow = 1.6, Err(m) => self.warn(m.clone()) }
         }
         self.finish();
         r
+    }
+    /// 効かなかった理由を、視線の先に出す
+    fn warn(&mut self, msg: Msg) { self.rec.cheer = Some(Cheer { t: self.run.t, lv: si_game::Lv::Caution, msg }); }
+    /// キーからの操作。
+    /// 曲がるキーは押し続けると機体より速く送られてくるので、目標の向きを先へ行かせすぎない。
+    /// 半周より先へ行くと近い側、つまり逆へ回り出し、行ったり来たりしていつまでも曲がれない
+    pub fn press(&mut self, a: Action) -> Result<Msg, Msg> {
+        let Action::Turn(d) = a else { return self.act(a) };
+        if self.run.brace && !self.run.down() {
+            let m = Msg::from("踏ん張っている間は曲がれない。[B] で解いてから");
+            self.warn(m.clone());
+            return Err(m);
+        }
+        if (wrap(self.run.hdg - self.run.mech.st.yaw) + d) * d.signum() > LEAD { return Ok(Msg::default()); }
+        self.act(a)
     }
     /// 終わった瞬間を控える
     fn finish(&mut self) { if self.end.is_none() && self.run.over() { self.end = Some((self.ticks, self.run.fingerprint())); } }

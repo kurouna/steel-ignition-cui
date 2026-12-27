@@ -86,6 +86,51 @@ fn a_useless_kneel_explains_itself() {
     assert!(q.lv == Lv::Caution && !q.msg.args.is_empty());
     assert!(text(&a, 200, 56).contains("膝をつくのは回収船に着いてから"));
 }
+/// 押し続けた秒ごとの、向きの変わった量 [度]。街の壁に当たって止まらないよう、建物は除く。
+/// 30分の1秒ごとに1回押す(キーの自動連打と同じ)
+fn hold(a: &mut App, k: char, sec: usize) -> Vec<f64> {
+    let yaw = |a: &mut App| run(a).mech.st.yaw;
+    (0..sec).map(|_| { let y = yaw(a); for _ in 0..30 { a.press(Char(k)); a.update(1.0 / 30.0); run(a).map.blocks.clear(); } (yaw(a) - y).to_degrees() }).collect()
+}
+/// 押している間は同じ向きへ回り続け、離せば間もなく止まる。止まっていても歩いていても、どちら回りでも同じ
+#[test]
+fn holding_a_turn_key_keeps_turning_that_way() {
+    for (pre, least) in [("x", 6.0), ("", 10.0), ("w", 10.0)] { for (k, sign) in [('d', 1.0), ('a', -1.0)] {
+        let mut a = open(&Disk::default());
+        pick(&mut a, Item::Ride);
+        a.profile.quiet = true;
+        keys(&mut a, pre); wait(&mut a, 3.0);
+        let v = hold(&mut a, k, 14);
+        assert!(v[1..].iter().all(|d| d * sign > least), "{pre:?} {k}: {v:.0?}");
+        assert!(run(&mut a).roughness(1.0) < 0.2, "押すだけで足元が荒れ続ける");
+        let y = run(&mut a).mech.st.yaw;
+        wait(&mut a, 6.0);
+        let more = ((run(&mut a).mech.st.yaw - y) * sign).to_degrees();
+        assert!((0.0..=36.0).contains(&more), "離しても回り続ける: {more}");
+        // 逆のキーは、溜まった分を待たずに効く
+        assert!(hold(&mut a, if k == 'd' { 'a' } else { 'd' }, 3)[2] * sign < -5.0);
+    } }
+}
+/// 踏ん張っていると曲がれない。黙って無視しない
+#[test]
+fn a_braced_machine_says_why_it_cannot_turn() {
+    let mut a = solo(0);
+    a.press(Char('b')); wait(&mut a, 0.5);
+    let to = run(&mut a).hdg;
+    a.press(Char('d')); wait(&mut a, 0.1);
+    assert_eq!(run(&mut a).hdg, to, "解いた途端に曲がり出す");
+    assert!(text(&a, 200, 56).contains("踏ん張っている間は曲がれない"));
+}
+/// 本当に壁へ当たった時は、視線の先で言う
+#[test]
+fn hitting_a_wall_is_announced_in_view() {
+    let mut a = solo(0);
+    let r = run(&mut a);
+    r.map = si_sim::lidar::World { blocks: vec![si_sim::lidar::Block { lo: [-90.0, r.mech.st.c[1] as f32 - 12.0, 0.0], hi: [90.0, r.mech.st.c[1] as f32 - 6.0, 8.0], heat: 0.1 }], tags: vec![], shore_x: 1e6 };
+    for _ in 0..80 { wait(&mut a, 0.1); if a.play.as_ref().unwrap().rec.cheer.is_some() { break; } }
+    let q = a.play.as_ref().unwrap().rec.cheer.as_ref().expect("記録にしか出ない");
+    assert!(q.lv == Lv::Caution && q.msg.key.contains("障害物に接触"));
+}
 /// 途中で終えても、閉じて開き直せば同じ所から続く。続きの結果も、中断しなかった時と同じになる
 #[test]
 fn a_mission_resumes_where_it_stopped() {

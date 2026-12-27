@@ -48,6 +48,8 @@ impl Recorder {
             self.heard.push(e.clone());
             let mut cheer = |lv, msg: Msg| self.cheer = Some(Cheer { t: now, lv, msg });
             match e {
+                // 壁や岸で止められたことは、記録の欄だけでは気づけない
+                Event::Log(sys @ "NAV", lv @ Lv::Caution, msg) => { cheer(lv, msg.clone()); self.log.push(Line { t: r.t, sys, lv, msg }); }
                 Event::Log(sys, lv, msg) => self.log.push(Line { t: r.t, sys, lv, msg }),
                 Event::Move(m) => { let old = self.pend.take().filter(|q| r.t - q.0 < 2.0).map_or(0.0, |q| q.2); self.pend = Some((r.t, m, f.p(What::Keep).unwrap_or(0.0).max(old))); }
                 Event::Evaded(m, a, b) => self.praise(r.t, m, "敵のロック", a, b),

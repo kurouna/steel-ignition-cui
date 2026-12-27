@@ -172,6 +172,9 @@
 > 転倒の原因を見る
 < See why you fell
 
+> 踏ん張っている間は曲がれない。[B] で解いてから
+< Can't turn while braced. Press [B] to let go first
+
 > {0}  評価 {1}  {2}点
 < {0}  Rank {1}  {2} pts
 
