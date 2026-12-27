@@ -11,17 +11,17 @@ pub fn draw(cv: &mut Canvas, a: &App, s: &Hangar) {
     let (aw, bw) = (w * 32 / 100, w * 36 / 100);
     cv.panel(1, 2, aw, ph, "LOADOUT  装備と重量", GREEN);
     for (i, b) in BAYS.iter().enumerate() {
-        let y = 4 + i as i32 * 5;
+        let y = 4 + i as i32 * 4;
         let on = i == s.row;
         cv.put(3, y, if on { "▶" } else { " " }, CMD, None);
         cv.put(6, y, b.name, if on { TEXT } else { DIM }, None);
         let mut x = 6;
-        for (k, o) in b.options.iter().enumerate() { let sel = k == s.kit.0[i]; x = cv.put(x, y + 2, &t!(" {0} ", o.name), if sel { BG } else { DIM }, if sel { Some(if on { CMD } else { GREEN }) } else { None }) + 2; }
+        for (k, o) in b.options.iter().enumerate() { let sel = k == s.kit.bays[i]; x = cv.put(x, y + 1, &t!(" {0} ", o.name), if sel { BG } else { DIM }, if sel { Some(if on { CMD } else { GREEN }) } else { None }) + 2; }
     }
     let mut m = Mech::new(Wear::NEW, [0.0; 2], 0.0);
     s.kit.fit(&mut m);
     let t = m.weight();
-    let y = 6 + BAYS.len() as i32 * 5;
+    let y = 6 + BAYS.len() as i32 * 4;
     let x = cv.put(3, y, "全備重量", DIM, None).max(12) + 2;
     let x = big(cv, x, y - 1, &format!("{t:4.1}"), TEXT);
     cv.put(x + 1, y + 1, "t", TEXT, None);
@@ -33,7 +33,7 @@ pub fn draw(cv: &mut Canvas, a: &App, s: &Hangar) {
         cv.bar(22, yy, aw - 38, (v / max) as f32, GREEN, None);
         right(cv, aw - 1, yy, s, TEXT);
     }
-    for (i, s) in fold(tr("重いほど止まりにくく、膝への負担も増える。燃料は歩くと減る。"), aw as usize - 6).iter().enumerate().take(3) { cv.put(3, y + 11 + i as i32, s, DIM, None); }
+    for (i, s) in fold(tr(if BAYS[s.row].name == "歩行調整" { TUNES[m.tune].note } else { "重いほど止まりにくく、膝への負担も増える。燃料は歩くと減る。" }), aw as usize - 6).iter().enumerate().take(3) { cv.put(3, y + 11 + i as i32, s, DIM, None); }
     // 中: 装備を変えると先読みが変わる
     let bx = 2 + aw;
     cv.panel(bx, 2, bw, ph, "FORESIGHT  右膝をやられた後に、横を撃つと", CMD);

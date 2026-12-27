@@ -1,0 +1,315 @@
+//! 実際に鳴らす。専用の流れが [`Mixer`] を回し、装置の空きを埋め続ける。
+//! 装置が外れたら黙り、しばらくおきに開き直す。呼ぶ側はどの時も待たない。
+use crate::{Bed, Cue};
+use std::sync::mpsc::Sender;
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+#[cfg_attr(not(any(windows, test)), allow(dead_code))]
+enum Say { Play(Cue), Bed(Bed), Hush }
+
+/// 音を出す装置。別の流れで鳴らすので、呼ぶ側は待たない
+pub struct Speaker { tx: Option<Sender<Say>>, hand: Option<JoinHandle<()>> }
+impl Speaker {
+    /// 装置が無い・使えない・対応していない環境なら None
+    #[cfg(windows)]
+    pub fn open() -> Option<Speaker> { Speaker::with(wave_out::Out::open) }
+    #[cfg(not(windows))]
+    pub fn open() -> Option<Speaker> { None }
+    pub fn play(&self, c: Cue) { self.say(Say::Play(c)); }
+    pub fn bed(&self, b: Bed) { self.say(Say::Bed(b)); }
+    pub fn hush(&self) { self.say(Say::Hush); }
+    fn say(&self, s: Say) { if let Some(t) = &self.tx { let _ = t.send(s); } }
+
+    #[cfg(any(windows, test))]
+    fn with<L: Line>(mut open: impl FnMut() -> Option<L> + Send + 'static) -> Option<Speaker> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (ok, opened) = std::sync::mpsc::channel();
+        // 装置は、使う流れの中で開いて閉じる
+        let hand = std::thread::Builder::new().name("si-audio".into()).spawn(move || {
+            let line = open();
+            if ok.send(line.is_some()).is_err() { return; }
+            // 波形は、初めて鳴らす前に別の流れで用意しておく。装置を埋める流れを待たせない
+            if line.is_some() { let _ = std::thread::Builder::new().name("si-audio-warm".into()).spawn(|| while crate::synth::warm() {}); }
+            if let Some(l) = line { run(l, open, rx); }
+        }).ok()?;
+        // 開く所で固まる装置に付き合わない
+        opened.recv_timeout(Duration::from_secs(3)).ok()?.then_some(Speaker { tx: Some(tx), hand: Some(hand) })
+    }
+}
+impl Drop for Speaker {
+    fn drop(&mut self) {
+        self.tx = None;
+        let Some(h) = self.hand.take() else { return };
+        // 装置側で固まっていたら置いていく。ゲームの終了を止めない
+        let from = Instant::now();
+        while !h.is_finished() { if from.elapsed() > Duration::from_secs(1) { return; } std::thread::sleep(Duration::from_millis(2)); }
+        let _ = h.join();
+    }
+}
+
+/// 装置の口。試験では偽物に差し替える
+#[cfg(any(windows, test))]
+trait Line {
+    /// 空きが出るまで少し待って埋める。装置が外れていたら false
+    fn feed(&mut self, fill: &mut dyn FnMut(&mut [i16])) -> bool;
+    /// 渡した分を鳴らし終えるまで待つ(上限あり)
+    fn drain(&mut self);
+}
+#[cfg(any(windows, test))]
+const RETRY: Duration = Duration::from_secs(2);
+
+#[cfg(any(windows, test))]
+fn run<L: Line>(first: L, mut open: impl FnMut() -> Option<L>, rx: std::sync::mpsc::Receiver<Say>) {
+    use std::sync::mpsc::{RecvTimeoutError, TryRecvError};
+    let (mut mix, mut line, mut bed, mut tried) = (crate::Mixer::new(), Some(first), Bed::default(), Instant::now());
+    let mut buf = Vec::new();
+    let mut pour = |mix: &mut crate::Mixer, out: &mut [i16]| {
+        buf.resize(out.len(), 0.0);
+        mix.render(&mut buf);
+        for (o, x) in out.iter_mut().zip(&buf) { *o = (x * 32767.0).round() as i16; }
+    };
+    loop {
+        let Some(l) = &mut line else {
+            // 外れている間に頼まれた効果音は捨てる。戻った時にまとめて鳴らさない
+            match rx.recv_timeout(RETRY.saturating_sub(tried.elapsed())) {
+                Ok(Say::Bed(b)) => bed = b,
+                Ok(Say::Hush) => bed = Bed::default(),
+                Ok(Say::Play(_)) => {}
+                Err(RecvTimeoutError::Disconnected) => return,
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+            if tried.elapsed() >= RETRY { line = open(); tried = Instant::now(); mix = crate::Mixer::new(); mix.bed(bed); }
+            continue;
+        };
+        loop {
+            match rx.try_recv() {
+                Ok(Say::Play(c)) => mix.play(c),
+                Ok(Say::Bed(b)) => { bed = b; mix.bed(b); }
+                Ok(Say::Hush) => { bed = Bed::default(); mix.hush(); }
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => {
+                    // 鳴っている途中で切ると大きなプチ音になるので、消してから閉じる
+                    if !mix.silent() {
+                        mix.hush();
+                        for _ in 0..20 { if mix.silent() || !l.feed(&mut |o| pour(&mut mix, o)) { break; } }
+                        l.drain();
+                    }
+                    return;
+                }
+            }
+        }
+        if !l.feed(&mut |o| pour(&mut mix, o)) { line = None; tried = Instant::now(); }
+    }
+}
+
+/// winmm の waveOut。依存を増やさないために直接呼ぶ
+#[cfg(windows)]
+mod wave_out {
+    use super::Line;
+    use crate::RATE;
+    use std::ffi::c_void;
+    use std::ptr::{addr_of, null, null_mut};
+    use std::time::{Duration, Instant};
+
+    /// 1回分の長さ [標本] と、先に積んでおく数。10ms × 4。計算が全部の芯を埋めても、測った限り3つを切らない
+    const CHUNK: usize = 480;
+    const COUNT: usize = 4;
+    /// これだけ装置が1つも消化しなければ、外れたとみなす。無線の装置は鳴り始めに1秒以上かかるので、短くすると開き直しを繰り返す
+    const STALL: Duration = Duration::from_secs(3);
+
+    #[repr(C, packed)]
+    struct Format { tag: u16, channels: u16, rate: u32, bytes: u32, align: u16, bits: u16, extra: u16 }
+    #[repr(C)]
+    struct Header { data: *mut i16, len: u32, recorded: u32, user: usize, flags: u32, loops: u32, next: *mut Header, reserved: usize }
+    const IN_QUEUE: u32 = 0x10;
+
+    #[link(name = "winmm")]
+    extern "system" {
+        fn waveOutGetNumDevs() -> u32;
+        fn waveOutOpen(h: *mut *mut c_void, dev: u32, f: *const Format, callback: usize, user: usize, flags: u32) -> u32;
+        fn waveOutPrepareHeader(h: *mut c_void, b: *mut Header, size: u32) -> u32;
+        fn waveOutUnprepareHeader(h: *mut c_void, b: *mut Header, size: u32) -> u32;
+        fn waveOutWrite(h: *mut c_void, b: *mut Header, size: u32) -> u32;
+        fn waveOutReset(h: *mut c_void) -> u32;
+        fn waveOutClose(h: *mut c_void) -> u32;
+    }
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateEventW(sec: *const c_void, manual: i32, initial: i32, name: *const u16) -> *mut c_void;
+        fn WaitForSingleObject(h: *mut c_void, ms: u32) -> u32;
+        fn CloseHandle(h: *mut c_void) -> i32;
+        fn GetCurrentThread() -> *mut c_void;
+        fn SetThreadPriority(h: *mut c_void, p: i32) -> i32;
+    }
+    const SIZE: u32 = std::mem::size_of::<Header>() as u32;
+
+    /// 先頭の番地を Header として装置に渡すので、並べ替えを許さない
+    #[repr(C)]
+    struct Block { head: Header, data: [i16; CHUNK * 2] }
+    /// blocks は装置が読み書きするので、参照を持ち続けず生のまま扱う
+    pub struct Out { h: *mut c_void, event: *mut c_void, blocks: [*mut Block; COUNT], next: usize, moved: Instant }
+    impl Out {
+        pub fn open() -> Option<Out> {
+            let f = Format { tag: 1, channels: 2, rate: RATE, bytes: RATE * 4, align: 4, bits: 16, extra: 0 };
+            // SAFETY: 渡す場所はどれも呼び出しの間生きている。event は装置を閉じるまで Out が持つ
+            let (h, event) = unsafe {
+                if waveOutGetNumDevs() == 0 { return None; }
+                let event = CreateEventW(null(), 0, 0, null());
+                if event.is_null() { return None; }
+                let mut h = null_mut();
+                // 0xFFFF_FFFF は既定の装置、0x5_0000 は空きを event で知らせる指定
+                if waveOutOpen(&mut h, u32::MAX, &f, event as usize, 0, 0x5_0000) != 0 { CloseHandle(event); return None; }
+                // 物理の計算が全部の芯を使っていても、音だけは間に合わせる(15 は最優先)
+                SetThreadPriority(GetCurrentThread(), 15);
+                (h, event)
+            };
+            let mut out = Out { h, event, blocks: [null_mut(); COUNT], next: 0, moved: Instant::now() };
+            for p in &mut out.blocks {
+                let b = Box::into_raw(Box::new(Block { head: Header { data: null_mut(), len: (CHUNK * 4) as u32, recorded: 0, user: 0, flags: 0, loops: 0, next: null_mut(), reserved: 0 }, data: [0; CHUNK * 2] }));
+                *p = b;
+                // SAFETY: b はいま確保したもので、閉じ終わるまで動かさず解放もしない
+                if unsafe { (*b).head.data = addr_of!((*b).data) as *mut i16; waveOutPrepareHeader(h, b.cast(), SIZE) } != 0 { return None; }
+            }
+            Some(out)
+        }
+        fn queued(&self, i: usize) -> bool {
+            // SAFETY: blocks は open が全部埋めている。flags は装置が別の流れから書くので volatile で読む
+            unsafe { addr_of!((*self.blocks[i]).head.flags).read_volatile() & IN_QUEUE != 0 }
+        }
+        // SAFETY: event は Drop まで有効
+        fn wait(&self, ms: u32) { unsafe { WaitForSingleObject(self.event, ms); } }
+    }
+    impl Line for Out {
+        fn feed(&mut self, fill: &mut dyn FnMut(&mut [i16])) -> bool {
+            if self.queued(self.next) { self.wait(50); }
+            for _ in 0..COUNT {
+                if self.queued(self.next) { break; }
+                let b = self.blocks[self.next];
+                // SAFETY: 列に入っていない塊は装置が触らないので、ここだけが書ける
+                let failed = unsafe { fill(&mut (*b).data); waveOutWrite(self.h, b.cast(), SIZE) } != 0;
+                if failed { return false; }
+                self.next = (self.next + 1) % COUNT;
+                self.moved = Instant::now();
+            }
+            self.moved.elapsed() < STALL
+        }
+        fn drain(&mut self) {
+            let from = Instant::now();
+            while (0..COUNT).any(|i| self.queued(i)) && from.elapsed() < Duration::from_millis(200) { self.wait(20); }
+        }
+    }
+    impl Drop for Out {
+        fn drop(&mut self) {
+            // SAFETY: 装置が確かに手放した時だけ塊を解放する。断られたら、読まれ続けるかもしれないので残す
+            unsafe {
+                waveOutReset(self.h);
+                let mut free = true;
+                for b in self.blocks { if !b.is_null() { free &= waveOutUnprepareHeader(self.h, b.cast(), SIZE) == 0; } }
+                if waveOutClose(self.h) != 0 || !free { return; }
+                for b in self.blocks { if !b.is_null() { drop(Box::from_raw(b)); } }
+                CloseHandle(self.event);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+    use std::sync::Arc;
+
+    /// 決めた回数だけ動いて外れる装置。実際には鳴らさない
+    struct Fake { left: usize, fed: Arc<AtomicUsize>, loud: Arc<AtomicUsize>, closed: Arc<AtomicUsize> }
+    impl Line for Fake {
+        fn feed(&mut self, fill: &mut dyn FnMut(&mut [i16])) -> bool {
+            if self.left == 0 { return false; }
+            self.left -= 1;
+            std::thread::sleep(Duration::from_millis(1));
+            let mut b = [0; 960];
+            fill(&mut b);
+            self.fed.fetch_add(1, SeqCst);
+            if b.iter().any(|x| x.abs() > 500) { self.loud.fetch_add(1, SeqCst); }
+            true
+        }
+        fn drain(&mut self) {}
+    }
+    impl Drop for Fake { fn drop(&mut self) { self.closed.fetch_add(1, SeqCst); } }
+    fn fake(lives: Vec<usize>) -> (Option<Speaker>, [Arc<AtomicUsize>; 3]) {
+        let n: [Arc<AtomicUsize>; 3] = Default::default();
+        let [fed, loud, closed] = n.clone();
+        let mut lives = lives.into_iter();
+        (Speaker::with(move || lives.next().map(|left| Fake { left, fed: fed.clone(), loud: loud.clone(), closed: closed.clone() })), n)
+    }
+    fn until(what: &str, f: impl Fn() -> bool) { let t = Instant::now(); while !f() { assert!(t.elapsed() < Duration::from_secs(6), "{what}"); std::thread::sleep(Duration::from_millis(2)); } }
+
+    #[test]
+    fn plays_and_closes_the_device() {
+        let (s, [fed, loud, closed]) = fake(vec![usize::MAX]);
+        let s = s.unwrap();
+        s.play(Cue::Fall);
+        until("sound", || loud.load(SeqCst) > 3);
+        let t = Instant::now();
+        drop(s);
+        assert!(t.elapsed() < Duration::from_millis(900));
+        assert_eq!(closed.load(SeqCst), 1);
+        let n = fed.load(SeqCst);
+        std::thread::sleep(Duration::from_millis(20));
+        assert_eq!(fed.load(SeqCst), n);
+    }
+    #[test]
+    fn a_lost_device_goes_quiet_and_comes_back() {
+        let (s, [fed, loud, closed]) = fake(vec![3, usize::MAX]);
+        let s = s.unwrap();
+        until("lost", || closed.load(SeqCst) == 1);
+        s.bed(Bed { engine: 1.0, servo: 1.0, wind: 1.0 });
+        for _ in 0..1000 { s.play(Cue::Gun120); }
+        until("reopened", || fed.load(SeqCst) > 60);
+        // 続く音は戻り、溜まっていた砲声は鳴らない
+        s.bed(Bed::default());
+        s.hush();
+        until("hushed", || { let a = (fed.load(SeqCst), loud.load(SeqCst)); std::thread::sleep(Duration::from_millis(60)); fed.load(SeqCst) > a.0 && loud.load(SeqCst) == a.1 });
+        drop(s);
+        assert_eq!(closed.load(SeqCst), 2);
+    }
+    #[test]
+    fn no_device_means_none_and_leaving_while_lost_is_quick() {
+        assert!(fake(vec![]).0.is_none());
+        let (s, [_, _, closed]) = fake(vec![1]);
+        until("lost", || closed.load(SeqCst) == 1);
+        let t = Instant::now();
+        drop(s);
+        assert!(t.elapsed() < Duration::from_millis(500));
+    }
+    /// 本物の装置に無音を渡し、実際に消化されることまで見る。開けただけでは、書き込みが断られていても気づけない
+    #[cfg(windows)]
+    #[test]
+    fn the_real_device_consumes_what_it_is_given() {
+        let Some(mut o) = wave_out::Out::open() else { return };
+        let mut feed = |n: &mut usize| assert!(o.feed(&mut |b| { b.fill(0); *n += 1; }), "the device refused a block after {n}");
+        // 動き出すまでの時間は装置しだいなので、最初の数個が消化されるのを待ってから速さを測る
+        let (from, mut n) = (Instant::now(), 0);
+        while n < 8 { feed(&mut n); assert!(from.elapsed() < Duration::from_secs(5), "only {n} blocks consumed"); }
+        // 10ms を40個で約400ms。速すぎれば鳴らさずに捨てている。遅い方は、他の試験が全部の芯を使っている時もあるので緩く見る
+        let (from, mut n) = (Instant::now(), 0);
+        while n < 40 { feed(&mut n); assert!(from.elapsed() < Duration::from_secs(5), "only {n} blocks consumed"); }
+        assert!(from.elapsed() > Duration::from_millis(200), "{n} blocks in {:?}", from.elapsed());
+    }
+    /// 本物の装置を開けて閉じるだけで、音は出さない
+    #[test]
+    fn the_real_device_opens_and_closes() {
+        for _ in 0..2 {
+            let t = Instant::now();
+            let Some(s) = Speaker::open() else { return };
+            s.bed(Bed::default());
+            s.hush();
+            std::thread::sleep(Duration::from_millis(120));
+            assert!(!s.hand.as_ref().unwrap().is_finished());
+            drop(s);
+            assert!(t.elapsed() < Duration::from_secs(5));
+        }
+    }
+    #[test]
+    fn every_wave_gets_prepared() { let mut n = 0; while crate::synth::warm() { n += 1; assert!(n < 400); } assert!(!crate::synth::warm()); }
+}

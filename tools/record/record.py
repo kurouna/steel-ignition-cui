@@ -1,6 +1,7 @@
-"""画面の記録(frames.bin)を MP4 にする。必要なのは Python 3 と Edge / Chrome だけ。
+"""画面の記録(frames.bin)と音(同じ名前の .wav、無ければ音なし)を MP4 にする。必要なのは Python 3 と Edge / Chrome だけ。
 
     python tools/record/record.py frames.bin out.mp4 [--stills 0,120]
+    python tools/record/record.py frames.bin out.gif --gif 始め,終わり,何枚おき,幅,倍速
 
 frames.bin はゲーム本体の --demo で書き出す。ブラウザは専用の一時設定で隠して開き、終わったら閉じる。
 """
@@ -14,7 +15,7 @@ PLACES = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", r"C:\
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("frames"); a.add_argument("out"); a.add_argument("--stills", default=""); a.add_argument("--timeout", type=int, default=500)
+    a.add_argument("frames"); a.add_argument("out"); a.add_argument("--stills", default=""); a.add_argument("--gif", default=""); a.add_argument("--timeout", type=int, default=500)
     a = a.parse_args()
     exe = next((shutil.which(p) or p for p in PLACES if shutil.which(p) or os.path.exists(p)), None)
     if not exe: sys.exit("Edge か Chrome が見つからない")
@@ -26,8 +27,8 @@ def main():
             self.send_response(200); self.send_header("Content-Type", kind); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
         def do_GET(self):
             p = urlparse(self.path).path
-            f = {"/": (os.path.join(HERE, "record.html"), "text/html"), "/frames.bin": (a.frames, "application/octet-stream")}.get(p)
-            if not f: self.send_error(404); return
+            f = {"/": (os.path.join(HERE, "record.html"), "text/html"), "/frames.bin": (a.frames, "application/octet-stream"), "/frames.wav": (os.path.splitext(a.frames)[0] + ".wav", "audio/wav")}.get(p)
+            if not f or not os.path.exists(f[0]): self.send_error(404); return
             with open(f[0], "rb") as h: self.reply(h.read(), f[1])
         def do_POST(self):
             u = urlparse(self.path); b = self.rfile.read(int(self.headers["Content-Length"]))
@@ -43,7 +44,7 @@ def main():
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     prof = tempfile.mkdtemp(prefix="si-record-")
-    br = subprocess.Popen([exe, "--headless", f"--user-data-dir={prof}", "--no-first-run", "--disable-background-timer-throttling", f"http://127.0.0.1:{srv.server_port}/?stills={a.stills}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    br = subprocess.Popen([exe, "--headless", f"--user-data-dir={prof}", "--no-first-run", "--disable-background-timer-throttling", f"http://127.0.0.1:{srv.server_port}/?stills={a.stills}&gif={a.gif}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     ok = done.wait(a.timeout)
     if os.name == "nt": subprocess.run(["taskkill", "/PID", str(br.pid), "/T", "/F"], capture_output=True)
     else: br.kill()

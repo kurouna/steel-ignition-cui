@@ -2,7 +2,7 @@
 use crate::{mech::*, run::*, tables::*, text::*};
 
 /// 規則の版。釣り合いを変えたら上げる。版の違う得点と記録は比べない
-pub const RULES: u32 = 1;
+pub const RULES: u32 = 2;
 /// 回収報酬と、期限内の加算
 pub const PAY: i32 = 2400;
 pub const ONTIME: i32 = 600;

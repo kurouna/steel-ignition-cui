@@ -1,13 +1,16 @@
 //! 遊んでいる1本。規則(Run)に、記録係・先読み・測距・訓練を付けて進める。
-use crate::i18n;
-use si_game::{action::*, forecast::*, profile::*, recorder::*, run::*, score, tables::*, training::*, Msg};
+use crate::{i18n, sound::Ear};
+use si_game::{action::*, forecast::*, profile::*, mech::*, recorder::*, replay::Replay, run::*, score, tables::*, training::*, Msg};
 use si_render::Cam;
 use si_sim::{balance::*, lidar::Cloud, Rng};
 use std::f64::consts::PI;
 
 /// どこから始めた1本か。終わった後の行き先と、記録に残すかが変わる
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Kind { Solo, Contract, Training, Example }
+pub enum Kind { Solo, Contract, Training, Ride, Example, Replay }
+
+/// 危険が迫った時に、考える時間を作る [秒] と、次に働くまでの間
+const FOCUS: (f64, f64) = (1.6, 10.0);
 
 pub struct Session {
     pub kind: Kind,
@@ -34,13 +37,33 @@ pub struct Session {
     /// 終わってから過ぎた秒と、記録を済ませたか
     pub after: f64,
     pub settled: bool,
+    /// この1本で新しく手に入れた称号
+    pub feats: Vec<&'static str>,
+    /// 出発前の説明を閉じたか
+    pub launched: bool,
+    /// 次の一手を出し、危ない時に時間を遅くするか
+    pub assist: bool,
+    /// 遅くしている残りの秒
+    pub focus: f64,
+    rest: f64,
+    hot: bool,
+    met: bool,
+    pub ear: Ear,
+    /// 今日の任務なら、その日付
+    pub day: Option<String>,
+    /// 再生する操作の列と、次に行う番号、再生の速さ
+    pub script: Option<Replay>,
+    cue: usize,
+    pub speed: f64,
+    /// 終わった時の (刻み, 指紋)
+    pub end: Option<(u64, u64)>,
 }
 impl Session {
     pub fn new(kind: Kind, m: &Mission, kit: Option<Kit>, seed: u64, p: &Profile, oracle: Box<dyn Oracle>) -> Session {
-        let run = if kind == Kind::Training { Run::training(seed) } else { Run::with(m, kit, seed) };
+        let run = match kind { Kind::Training => Run::training(seed), Kind::Ride => Run::ride(m.wear == Wear::HURT, seed), _ => Run::with(m, kit, seed) };
         let id = run.m.id.to_string();
         Session { kind, kit, rec: Recorder::default(), ahead: Foresight::default(), training: (kind == Kind::Training).then(Training::default), cloud: Cloud::new(60_000), scan: true, oracle, tape: vec![], seed, ticks: 0, acc: 0.0, look: Rng::new(77),
-            rival: p.best(&id, true).or(p.best(&id, false)).cloned(), top: p.score(&id).map(|s| s.points), fresh: Fresh::default(), after: 0.0, settled: false, run }
+            rival: p.best(&id, true).or(p.best(&id, false)).cloned(), top: p.score(&id).map(|s| s.points), fresh: Fresh::default(), after: 0.0, settled: false, feats: vec![], launched: false, assist: !p.quiet, focus: 0.0, rest: 0.0, hot: false, met: false, ear: Ear::default(), day: None, script: None, cue: 0, speed: 1.0, end: None, run }
     }
     pub fn act(&mut self, a: Action) -> Result<Msg, Msg> {
         self.tape.push((self.ticks, a));
@@ -48,22 +71,57 @@ impl Session {
         let r = self.run.apply(a);
         // 前の武器や前の重さで出した答えを、いまの値として見せない
         if self.run.dropped.len() != drops { self.ahead.reset(); } else if self.run.weapon != gun { self.ahead.rearm(); }
+        self.finish();
         r
     }
+    /// 終わった瞬間を控える
+    fn finish(&mut self) { if self.end.is_none() && self.run.over() { self.end = Some((self.ticks, self.run.fingerprint())); } }
+    /// 再生する操作のうち、いまの刻みの分を行う
+    fn follow(&mut self) {
+        while let Some(a) = self.script.as_ref().and_then(|p| p.tape.get(self.cue)).filter(|q| q.0 <= self.ticks).map(|q| q.1) { self.cue += 1; let _ = self.act(a); }
+    }
+    /// 共有できる形。契約・訓練・例と、まだ終わっていない1本は None
+    pub fn replay(&self) -> Option<Replay> {
+        if self.kind == Kind::Replay { return self.script.clone(); }
+        let (ticks, print) = self.end.filter(|_| self.kind == Kind::Solo)?;
+        Replay::of(&self.run, self.kit, self.seed, &self.tape, ticks, print)
+    }
+    /// 再生の結果が、符号に入っていた結果と同じか。再生でないか途中なら None
+    pub fn verdict(&self) -> Option<bool> { let (p, e) = (self.script.as_ref()?, self.end?); Some(e.1 == p.print && p.points == score::points(&self.run, false) && p.home == self.run.won()) }
     /// 実時間 dt だけ進める。slow の間は、機体の時間だけが 1/4 になる
     pub fn update(&mut self, dt: f64, slow: bool) {
-        self.run.real(dt);
-        self.acc += if slow { dt * 0.25 } else { dt };
+        // 自分で遅くした分は、記録の時計では得にならない。自動で遅くなった分は、損にもならない
+        let dt = dt * self.speed;
+        let auto = self.focus > 0.0 && !slow;
+        self.run.real(if auto { dt * 0.25 } else { dt });
+        self.acc += if slow || auto { dt * 0.25 } else { dt };
         while self.acc >= DT {
             self.acc -= DT;
+            self.follow();
             self.ticks += 1;
             self.run.tick();
+            self.finish();
             self.rec.watch(&mut self.run, &mut self.ahead);
         }
+        self.follow();
+        // 計時は遊んだ人の時計。ゆっくりにした分も入っているので、再生では数え直せない
+        if let Some(p) = self.script.as_ref().filter(|_| self.run.over()) { self.run.clock = self.run.clock.max(p.clock); }
         if self.run.over() { self.after += dt; }
         if self.ahead.turn(&self.run, self.oracle.as_mut()) { self.rec.judge(&self.run, &self.ahead); }
+        self.think(dt);
         if let Some(t) = &mut self.training { if t.watch(&mut self.run, self.ahead.p(What::Keep)) { self.ahead.reset(); } }
         if self.scan && self.run.mech.plant.bus[2] { let c = self.cam(1.2); self.cloud.scan(&self.run.map, c.p, c.yaw, 0.72, 2880, self.run.t as f32, self.run.dropout(), &mut self.look); }
+    }
+    /// 倒れそうになった時と、初めて狙われた時だけ、少しの間ゆっくりにする
+    fn think(&mut self, dt: f64) {
+        (self.focus, self.rest) = ((self.focus - dt).max(0.0), (self.rest - dt).max(0.0));
+        let hot = self.ahead.p(What::Keep).is_some_and(|p| p > 0.5);
+        let aimed = self.run.aimed_at().is_some();
+        let call = hot && !self.hot || aimed && !self.met;
+        self.hot = hot;
+        self.met |= aimed;
+        if self.run.down() || self.run.over() || !self.assist { self.focus = 0.0; }
+        else if call && self.rest <= 0.0 && !self.run.calm { (self.focus, self.rest) = FOCUS; }
     }
     /// 操縦席からの視点。歩容と傾きで揺れ、倒れると横倒しになる
     pub fn cam(&self, fov: f32) -> Cam {
@@ -92,7 +150,9 @@ impl Session {
         let r = &self.run;
         let bar: String = self.rec.risk(12).iter().map(|k| ['🟩', '🟨', '🟥'][*k as usize]).collect();
         let p = score::points(r, self.contract());
-        let mut s = t!("STEEL IGNITION / {0} {1}\n{2}  評価 {3}  {4}点\n{5}\n", r.m.id, r.m.name, (if r.won() { "帰還" } else { "未帰還" }), score::rank(p, &score::RANKS), p, bar);
+        let end = if r.over() { t!("{0}  評価 {1}  {2}点", (if r.won() { "帰還" } else { "未帰還" }), score::rank(p, &score::RANKS), p) } else { i18n::tr("任務の途中").to_string() };
+        let day = self.day.as_ref().map_or(String::new(), |d| format!("{} {d}\n", i18n::tr("今日の任務")));
+        let mut s = format!("STEEL IGNITION / {} {}\n{day}{end}\n{bar}\n", r.m.id, i18n::tr(r.m.name));
         s += &format!("TIME {}:{:05.2}  {}\n", (r.clock / 60.0) as i32, r.clock % 60.0, i18n::tr(if score::clean(r) { "完全帰還" } else { "制限なし" }));
         s += &t!("残り {0}秒  収支 {1}  転倒 {2}回\n", format!("{:.0}", r.left), format!("{:+}", score::total(r, self.contract())), r.falls);
         if let Some(q) = self.rec.plays.iter().max_by(|a, b| (a.a - a.b).total_cmp(&(b.a - b.b))) { s += &t!("好判断: {0}  {1} {2}%→{3}%\n", (i18n::say(&q.what)), q.kind, format!("{:.0}", q.a * 100.0), format!("{:.0}", q.b * 100.0)); }

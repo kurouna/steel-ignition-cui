@@ -1,10 +1,12 @@
 //! 画面。状態を読んでセルに書くだけで、状態は変えない。
 pub mod boot;
+mod brief;
 mod cockpit;
 mod gauges;
 mod hangar;
 mod review;
 mod shop;
+pub use shop::way;
 mod title;
 mod view;
 use crate::{app::*, i18n::{self, tr}, keys, session::Session};
@@ -98,6 +100,9 @@ pub fn draw(cv: &mut Canvas, a: &App) {
         Overlay::Help => help(cv),
         Overlay::Ime => notice(cv, "日本語入力がONです。半角/全角キーでOFFにしてください(停止中)"),
         Overlay::Pause { sos } => pause(cv, a, sos),
+        Overlay::Setup(row) => setup(cv, a, row),
+        Overlay::Paste => paste(cv, a),
+        Overlay::Brief => { if let Some(s) = &a.play { brief::brief(cv, s); } if let Some((_, s)) = &a.notice { notice(cv, s); } }
         Overlay::None => if let Some((_, s)) = &a.notice { notice(cv, s); },
     }
 }
@@ -115,13 +120,48 @@ fn pause(cv: &mut Canvas, a: &App, sos: bool) {
     let mut v: Vec<(&str, &str)> = vec![("Esc", "再開")];
     if live && !a.play.as_ref().is_some_and(|s| s.contract()) { v.push(("R", "同じ条件でやり直す")); }
     if live && a.can_abandon() { v.push(if sos { ("Enter", "救難信号を出して退く(未帰還になる)") } else { ("U", "救難信号を出す(未帰還になる)") }); }
-    v.push(("M", if deal { "契約を破棄してタイトルへ" } else { "タイトルへ" }));
-    v.push(("Q", "終了"));
+    v.push(("O", "設定"));
+    v.push(("M", if deal { "出撃を中断してタイトルへ(契約の得点 -500)" } else { "タイトルへ" }));
+    v.push(("Q", if deal { "出撃を中断して終了(契約の得点 -500)" } else { "終了" }));
     let w = v.iter().map(|q| sw(tr(q.1))).max().unwrap() as i32 + 16;
     let h = v.len() as i32 * 2 + 3;
     let (x, y) = ((cv.w as i32 - w) / 2, (cv.h as i32 - h) / 2);
     cv.panel(x, y, w, h, "PAUSE  停止中", CAUTION);
     for (i, (k, s)) in v.iter().enumerate() { let yy = y + 2 + i as i32 * 2; cv.put(x + 4, yy, &t!("[{0}]", k), CMD, None); cv.put(x + 12, yy, s, if sos && *k == "Enter" { WARN } else { TEXT }, None); }
+}
+fn onoff(b: bool) -> &'static str { if b { "ON" } else { "OFF" } }
+/// 設定。どれも次に起動した時まで覚えている
+fn setup(cv: &mut Canvas, a: &App, row: usize) {
+    let v = [("言語", i18n::langs()[i18n::current()].name.as_str(), "表示の言語"), ("音", onoff(!a.profile.mute), "効果音。操縦中も [M] で切り替えられる"), ("次の一手", onoff(!a.profile.quiet), "いま押すとよいキーを照準の下に出す。危ない時は時間も遅くなる")];
+    let w = 104.min(cv.w as i32 - 8);
+    let h = v.len() as i32 * 2 + 6;
+    let (x, y) = ((cv.w as i32 - w) / 2, (cv.h as i32 - h) / 2);
+    cv.panel(x, y, w, h, "SETUP  設定", CMD);
+    for (i, (n, s, why)) in v.iter().enumerate() {
+        let (yy, on) = (y + 2 + i as i32 * 2, i == row);
+        cv.put(x + 2, yy, if on { "▶" } else { " " }, CMD, None);
+        cv.put(x + 4, yy, n, if on { TEXT } else { DIM }, None);
+        cv.put(x + 18, yy, &format!("◀ {s} ▶"), if on { CMD } else { DIM }, None);
+        cv.put(x + 34, yy, why, DIM, None);
+    }
+    cv.put(x + 4, y + h - 3, "[↑][↓] 選ぶ   [←][→] 変える   [Esc] 戻る", DIM, None);
+}
+/// リプレイの符号を貼る欄。長いので、最後の数十字と文字数だけを出す
+fn paste(cv: &mut Canvas, a: &App) {
+    let w = 104.min(cv.w as i32 - 8);
+    let (x, y) = ((cv.w as i32 - w) / 2, cv.h as i32 / 2 - 6);
+    cv.panel(x, y, w, 12, "REPLAY  符号を貼る", CMD);
+    cv.put(x + 4, y + 2, "Ctrl+V か右クリックで貼り付ける。前後に文章が付いたままでよい。", TEXT, None);
+    // 端末ごとに幅の違う字を枠に出さない
+    let s: Vec<char> = a.paste.chars().map(|c| if c.is_ascii_graphic() { c } else { ' ' }).collect();
+    let room = w as usize - 14;
+    let k = cv.put(x + 4, y + 4, "> ", GREEN, None);
+    let k = cv.put(k, y + 4, &s[s.len().saturating_sub(room)..].iter().collect::<String>(), CMD, None);
+    cv.put(k, y + 4, "█", GREEN, None);
+    let k = cv.put(x + 4, y + 6, &t!("{0}字", s.len()), DIM, None);
+    if let Some(e) = a.trouble { cv.put(k + 3, y + 6, e, WARN, None); }
+    cv.put(x + 4, y + 8, "見るだけなので、自分の記録は変わらない。", DIM, None);
+    cv.put(x + 4, y + 9, "[Enter] 再生   [Esc] 戻る", DIM, None);
 }
 fn header(cv: &mut Canvas, a: &App, mode: &str) {
     let w = cv.w as i32;
@@ -129,12 +169,12 @@ fn header(cv: &mut Canvas, a: &App, mode: &str) {
     let x = cv.put(0, 0, " STEEL IGNITION ", BG, Some(GREEN));
     let play = a.play.as_ref().filter(|_| matches!(a.scene, Scene::Play(_) | Scene::Review { .. }));
     match play {
-        Some(s) => { cv.put(x + 1, 0, &t!("KRG-7 篝  {0}t   {1} {2}   {3}{4}", format!("{:.1}", s.run.mech.weight()), s.run.m.id, s.run.m.name, mode, (if a.slowed() { "   x0.25" } else { "" })), TEXT, None); }
+        Some(s) => { cv.put(x + 1, 0, &t!("KRG-7 篝  {0}t   {1} {2}   {3}{4}", format!("{:.1}", s.run.mech.weight()), s.run.m.id, s.run.m.name, mode, (if a.slowed() || s.focus > 0.0 { "   x0.25" } else { "" })), TEXT, None); }
         None => { cv.put(x + 1, 0, &t!("KRG-7 篝   {0}", mode), TEXT, None); }
     }
     let Some(s) = play else { return };
     // 計時。区間を通るたびに、自分の記録との差を出す
-    if s.training.is_none() && w > 190 {
+    if !s.run.calm && w > 190 {
         let mut o = t!("TIME {0}", (lap(s.run.clock)));
         let mut c = TEXT;
         if let Some((i, d)) = s.delta().filter(|_| !s.run.over()) { o += &t!("  区間{0} {1}", i, format!("{:+.2}", d)); c = if d <= 0.0 { GREEN } else { CAUTION }; }

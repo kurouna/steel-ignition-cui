@@ -1,5 +1,6 @@
 //! 冷間起動。手順を1つずつ実行し、系統を順に立ち上げる。
 use super::*;
+use si_game::run::QUICK;
 pub const STEPS: [(&str, &str, &str); 8] = [
     ("補機始動", "APU", "電源の種。ここが無いと何も点かない"), ("主機点火", "TURBINE", "1200kWの発電。立ち上がりは約4秒遅れる"), ("主母線投入", "BUS A-D", "脚・火器・センサ・冷却へ電気を配る"),
     ("油圧昇圧", "HYD A/B", "35MPa。冷えた油は粘く、暖まるまで鈍い"), ("姿勢計整定", "GYRO x3", "傾きの基準。3基で多数決を取る"), ("測距センサ", "LIDAR", "この機体に窓は無い。外界は点群で見る"),
@@ -46,17 +47,21 @@ pub fn draw(cv: &mut Canvas, a: &App, n: usize) {
     let mx = 2 + cw;
     cv.panel(mx, 11, cw, ph, "起動手順", CAUTION);
     for (i, (name, e, why)) in STEPS.iter().enumerate() {
-        let y = 13 + i as i32 * ((ph - 6) / 8).max(3);
-        if y + 1 > 11 + ph - 4 { break; }
+        let y = 13 + i as i32 * ((ph - 9) / 8).max(3);
+        if y + 1 > 11 + ph - 7 { break; }
         let (m, c) = if i < n { (" OK ", GREEN) } else if i == n { ("NEXT", CAUTION) } else { (" -- ", FRAME) };
         cv.put(mx + 3, y, m, BG, Some(c));
         cv.put(mx + 9, y, &t!("{0}. {1}", (i + 1), name), if i <= n { TEXT } else { DIM }, None);
         right(cv, mx + cw - 3, y, e, if i <= n { TEXT } else { FRAME });
         cv.put(mx + 9, y + 1, why, if i == n { CMD } else { DIM }, None);
     }
+    // 暖機を省く選択。得と損を並べて見せる
+    let y = 11 + ph - 6;
+    cv.put(mx + 3, y, "[Q] 短縮起動", CAUTION, None);
+    cv.put(mx + 7, y + 1, &clip(&t!("期限 +{0}秒。油が冷たく、しばらく脚の力が7割", format!("{QUICK:.0}")), cw as usize - 10), DIM, None);
     let y = 11 + ph - 3;
     if n < STEPS.len() { cv.put(mx + 3, y, &t!(" Enter  {0} を実行 ", (STEPS[n].0)), BG, Some(CMD)); } else { cv.put(mx + 3, y, " Enter  出撃 ", BG, Some(GREEN)); }
-    cv.put(mx + 32, y, "[A] 自動で全手順", DIM, None);
+    right(cv, mx + cw - 2, y, "[A] 自動で全手順", DIM);
     // 右: 系統の状態。進めるほど立ち上がる
     let rx = mx + cw + 1;
     let rw = w - rx - 1;
@@ -69,7 +74,7 @@ pub fn draw(cv: &mut Canvas, a: &App, n: usize) {
         let y = 13 + i as i32 * gap;
         let on = n > *k;
         cv.put(ax, y, name, if on { TEXT } else { DIM }, None);
-        cv.bar(ax + 18, y, rw - 42, if on { *v } else { 0.0 }, GREEN, None);
+        cv.bar(ax + 19, y, rw - 43, if on { *v } else { 0.0 }, GREEN, None);
         right(cv, rx + rw - 3, y, if on { s } else { "---" }, if on { GREEN } else { FRAME });
     }
     let y = 13 + sys.len() as i32 * gap + 1;
@@ -78,5 +83,5 @@ pub fn draw(cv: &mut Canvas, a: &App, n: usize) {
         for (i, s) in ["右膝は換えたばかりだ。慣らしが済むまで無茶をするな。", "おまえさんが走らせたい時と、膝が走れる時は違う。", "計器の「先読み」を見ろ。倒れる未来は、倒れる前に見える。"].iter().flat_map(|s| fold(tr(s), rw as usize - 6)).enumerate() { if y + 2 + (i as i32) < 11 + ph - 1 { cv.put(ax, y + 2 + i as i32, &s, TEXT, None); } }
     }
     cv.put(1, h - 2, "この機体に窓は無い。あなたの端末が、機体の表示装置そのものです。", DIM, None);
-    cv.put(1, h - 1, "Enter 次の手順   A 自動   H 操作一覧   Esc 停止", DIM, None);
+    cv.put(1, h - 1, "Enter 次の手順   A 自動   Q 短縮起動   H 操作一覧   Esc 停止", DIM, None);
 }

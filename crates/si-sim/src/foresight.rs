@@ -1,6 +1,7 @@
 //! 先読み。現在の状態から、風と足場のばらつきだけを変えた多数の未来を計算する。
 //! 描画を軽くして空けたCPUの主な使い道。
 use crate::balance::*;
+pub use crate::balance::RECOIL_LEVER;
 use crate::Rng;
 
 #[derive(Clone, Copy, Debug)]
@@ -61,7 +62,7 @@ pub fn predict(s0: &State, cmd: &Cmd, env: &Env, shot: Option<Shot>, n: usize, s
                     for q in 0..sh.count {
                         // 発射時刻は刻みの番号で比べる。小数で比べると、丸めで二度撃ちや不発になる
                         let at = ((sh.delay + late + q as f64 * sh.interval) / DT).round() as usize;
-                        if ready.is_some_and(|r| k == r + at) { s.impulse(sh.impulse, RECOIL_LEVER, env); hit += 1; }
+                        if ready.is_some_and(|r| k == r + at) { s.impulse(sh.impulse, env.lever(), env); hit += 1; }
                     }
                 }
                 s.step(DT, cmd, env, &mut r);
@@ -91,9 +92,6 @@ pub fn predict(s0: &State, cmd: &Cmd, env: &Env, shot: Option<Shot>, n: usize, s
     fan
 }
 
-/// 発射高6mが重心より上にあることによる割り増し
-pub const RECOIL_LEVER: f64 = 1.37;
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -103,16 +101,67 @@ mod tests {
         for _ in 0..1200 { s.step(DT, &Cmd { speed, yaw_rate: 0.0, brace, aim: 0.0 }, env, &mut r); }
         s
     }
-    const CALM: Env = Env { gust: 0.05, rough: 0.03, knee: [1.0, 1.0], mu: 0.75, load: 1.0, shift: [0.0; 2] };
-    const ROUGH: Env = Env { gust: 0.30, rough: 0.10, knee: [1.0, 1.0], mu: 0.75, load: 1.0, shift: [0.0; 2] };
+    const CALM: Env = Env { gust: 0.05, rough: 0.03, knee: [1.0, 1.0], mu: 0.75, load: 1.0, shift: [0.0; 2], high: COM_H, lag: LAG };
+    const ROUGH: Env = Env { gust: 0.30, rough: 0.10, knee: [1.0, 1.0], mu: 0.75, load: 1.0, shift: [0.0; 2], high: COM_H, lag: LAG };
 
+    /// 圧力中心を止めた倒立振子: x(t) = x0 cosh ωt + v0/ω sinh ωt。本番の積分をそのまま、本番の刻みで解く
     #[test]
     fn free_pendulum_matches_analytic_solution() {
-        // 両足支持の外で支持点を固定した倒立振子: x(t) = x0 cosh ωt + v0/ω sinh ωt
-        let (mut x, mut v) = (0.1f64, 0.0f64);
-        for _ in 0..1000 { v += OMEGA * OMEGA * x * 0.001; x += v * 0.001; }
-        let exact = 0.1 * OMEGA.cosh();
-        assert!((x - exact).abs() / exact < 0.002, "{x} vs {exact}");
+        for high in [COM_H, 3.9, 4.8] {
+            let env = Env { gust: 0.0, mu: 9.0, high, ..CALM };
+            let (w, mut s) = (env.omega(), State::new([0.0; 2], 0.0));
+            assert!((w - (9.81 / high).sqrt()).abs() < 0.002, "{w}");
+            (s.c, s.v, s.cop) = ([0.1, -0.2], [0.3, 0.0], [0.0; 2]);
+            for _ in 0..72 { s.swing(DT, &env); }
+            let t = w * 0.72;
+            for (x, exact) in [(s.c[0], 0.1 * t.cosh() + 0.3 / w * t.sinh()), (s.c[1], -0.2 * t.cosh())] { assert!((x - exact).abs() / exact.abs() < 0.01, "高さ{high}: {x} vs {exact}"); }
+        }
+    }
+    /// 刻みを1/4にしても、同じ所を歩く
+    #[test]
+    fn step_size_does_not_change_the_walk() {
+        let run = |dt: f64| {
+            let (mut s, mut r) = (State::new([0.0; 2], 0.0), Rng::new(1));
+            let e = Env { gust: 0.0, rough: 0.0, ..CALM };
+            for _ in 0..(8.0 / dt).round() as usize { s.step(dt, &Cmd { speed: 3.2, ..Cmd::default() }, &e, &mut r); }
+            s
+        };
+        let (a, b) = (run(DT), run(DT / 4.0));
+        println!("刻み 0.01秒 {:.2}m {}歩 / 0.0025秒 {:.2}m {}歩", a.c[1], a.steps, b.c[1], b.steps);
+        assert!((a.steps as i32 - b.steps as i32).abs() <= 1 && (a.c[1] - b.c[1]).abs() / b.c[1] < 0.03, "{} vs {}", a.c[1], b.c[1]);
+    }
+    /// 重心が高いほどゆっくり倒れ、砲口との差が縮むので反動の回転分は減る
+    #[test]
+    fn center_of_mass_height_changes_the_pendulum() {
+        let (lo, hi) = (Env { high: 4.2, ..CALM }, Env { high: 4.7, ..CALM });
+        assert!(lo.omega() > hi.omega() && lo.lever() > hi.lever());
+        assert_eq!((CALM.omega(), CALM.lever()), (OMEGA, RECOIL_LEVER));
+    }
+    /// 摩擦を超えた反動は、踏ん張った両足ごと機体を後ろへ滑らせる
+    #[test]
+    fn braced_feet_slide_when_recoil_beats_friction() {
+        let slide = |mu: f64| {
+            let e = Env { gust: 0.0, rough: 0.0, mu, ..CALM };
+            let c = Cmd { brace: true, ..Cmd::default() };
+            let (mut s, mut r) = (settle(0.0, &e, true), Rng::new(1));
+            let was = s.mid();
+            s.impulse([0.0, -30e3], e.lever(), &e);
+            for _ in 0..300 { s.step(DT, &c, &e, &mut r); }
+            assert_eq!(s.mode, Mode::Brace, "μ{mu}");
+            was[1] - s.mid()[1]
+        };
+        let (dry, wet, mud) = (slide(0.75), slide(0.45), slide(0.25));
+        println!("踏ん張って撃った後のずれ: μ0.75 {dry:.2}m  μ0.45 {wet:.2}m  μ0.25 {mud:.2}m");
+        assert!(dry < 0.01 && wet >= dry && mud > 0.05, "{dry} {wet} {mud}");
+    }
+    /// 油が冷えて圧力中心の追従が遅れるほど、横からの一撃に弱い
+    #[test]
+    fn slow_hydraulics_fall_more() {
+        let s = settle(3.2, &CALM, false);
+        let p = |lag: f64| predict(&s, &Cmd { speed: 3.2, ..Cmd::default() }, &Env { lag, knee: [1.0, 0.6], ..Env::default() }, Some(Shot { delay: 0.1, impulse: [30e3, 0.0], count: 1, interval: 1.0, spread: 1.2, braced: false }), 2048, 3).p();
+        let (warm, cold) = (p(LAG), p(LAG * 2.0));
+        println!("圧力中心の遅れ {LAG}秒 転倒{:.0}% / {}秒 {:.0}%", warm * 100.0, LAG * 2.0, cold * 100.0);
+        assert!(cold > warm, "{warm} {cold}");
     }
     #[test]
     fn walks_without_falling_and_tracks_speed() {
@@ -246,8 +295,8 @@ mod tests {
                 print!("{name:7} {g:3.1} {} | {:5.1}", if br { "踏張" } else { "通常" }, f([0.0; 2]));
                 for j in [12e3, 18e3, 24e3, 30e3] { print!(" |{:5.0}{:5.0}", f([0.0, -j]), f([j, 0.0])); }
                 println!();
-                // 企画の約束: 正面へ撃つのは安全、横へ撃つと危ない。膝が弱いほど危ない
-                if keys.contains(&(name, g)) { let (front, side) = (f([0.0, -30e3]), f([30e3, 0.0])); assert!(front < 2.0 && side > if name.contains("60") { 15.0 } else { 45.0 }, "{name} {front} {side}"); }
+                // 企画の約束: 歩きながら正面へ撃つのは賭け、横へ撃つのも危ない。膝が弱いほど危ない
+                if keys.contains(&(name, g)) { let (front, side) = (f([0.0, -30e3]), f([30e3, 0.0])); assert!((10.0..70.0).contains(&front) && side > if name.contains("60") { 15.0 } else { 45.0 }, "{name} {front} {side}"); }
             }
         }
         let s = settle(3.2, &CALM, false);

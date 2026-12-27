@@ -59,11 +59,13 @@ pub struct Canvas {
     /// 検査用: 各セルに文字を書いた文の番号(texts の添字+1)
     ink: Vec<u32>,
     texts: Vec<String>,
+    /// 検査用: 描いた棒と大きな数字の位置 (x, y, 幅)
+    bars: Vec<(i32, i32, i32)>,
 }
 
 impl Canvas {
     pub fn new(w: usize, h: usize) -> Self {
-        Canvas { w, h, cells: vec![BLANK; w * h], panels: vec![], lookup: None, faults: None, ink: vec![], texts: vec![] }
+        Canvas { w, h, cells: vec![BLANK; w * h], panels: vec![], lookup: None, faults: None, ink: vec![], texts: vec![], bars: vec![] }
     }
     pub fn set(&mut self, x: i32, y: i32, cell: Cell) {
         if x < 0 || y < 0 || x as usize >= self.w || y as usize >= self.h {
@@ -112,10 +114,11 @@ impl Canvas {
             // 前の文と隙間なく続くと、別の語が1語に読める
             let id_at = |i: i32| if i < 0 { 0 } else { self.ink[y as usize * self.w + i as usize] };
             let k = id_at(from - 1);
-            if k != 0 && !free && from < self.w as i32 && id_at(from) != k && s.trim_start().starts_with(char::is_alphabetic) {
+            if k != 0 && !free && from < self.w as i32 && id_at(from) != k && s.trim_start().starts_with(char::is_alphanumeric) {
                 let old = self.texts[k as usize - 1].trim_end();
-                if old.ends_with(char::is_alphabetic) { bad.push(format!("[{name}] 隙間なし: 「{old}」に「{s}」")); }
+                if old.ends_with(|c: char| c.is_alphanumeric() || matches!(c, ')' | ']' | '%')) { bad.push(format!("[{name}] 隙間なし: 「{old}」に「{s}」")); }
             }
+            if !free { for b in &self.bars { if b.1 == y && (from == b.0 + b.2 || to == b.0) { bad.push(format!("[{name}] 棒に密着: 「{s}」")); } } }
             let mut seen = 0;
             for i in from.max(0)..to.min(self.w as i32) {
                 let k = &mut self.ink[y as usize * self.w + i as usize];
@@ -144,6 +147,7 @@ impl Canvas {
         cx
     }
     pub fn fill(&mut self, x: i32, y: i32, w: i32, h: i32, bg: Rgb) {
+        self.bars.retain(|b| b.1 < y || b.1 >= y + h || b.0 < x || b.0 >= x + w);
         if !self.ink.is_empty() { for j in y.max(0)..(y + h).min(self.h as i32) { for i in x.max(0)..(x + w).min(self.w as i32) { self.ink[j as usize * self.w + i as usize] = 0; } } }
         for j in y..y + h {
             for i in x..x + w {
@@ -183,10 +187,17 @@ impl Canvas {
             }
         }
     }
-    /// 棒や大きな数字が、先に書いた文を隠していないか
+    /// 棒や大きな数字が、先に書いた文を隠したり、隙間なく接したりしていないか
     pub fn cover(&mut self, x: i32, y: i32, w: i32) {
+        if self.faults.is_none() { return; }
+        self.bars.push((x, y, w));
         if self.ink.is_empty() || y < 0 || y as usize >= self.h { return; }
         if let Some(k) = (x.max(0)..(x + w).min(self.w as i32)).map(|i| self.ink[y as usize * self.w + i as usize]).find(|k| *k != 0) { let m = format!("棒や数字が文字に重なる: {}", self.texts[k as usize - 1]); if let Some(f) = &mut self.faults { f.push(m); } }
+        for i in [x - 1, x + w] {
+            if i < 0 || i >= self.w as i32 { continue; }
+            let k = self.ink[y as usize * self.w + i as usize];
+            if k != 0 { let m = format!("棒に密着: 「{}」", self.texts[k as usize - 1]); if let Some(f) = &mut self.faults { f.push(m); } }
+        }
     }
     /// 横棒。値 0..1、mark は限界線の位置
     pub fn bar(&mut self, x: i32, y: i32, w: i32, v: f32, col: Rgb, mark: Option<f32>) {
@@ -445,5 +456,29 @@ mod tests {
         let mut c = Canvas::new(40, 4);
         c.put(0, 0, "姿勢 OK", pal::TEXT, None);
         assert_eq!(c.diff(Some(&c), |c| c), "\x1b[?2026h\x1b[?2026l");
+    }
+    /// 語と数字、括弧と語も、隙間が無ければ見つける
+    #[test]
+    fn words_and_numbers_need_a_gap() {
+        for (a, b, n) in [("Done", "2. Plant", 1), ("(3.2)", "Fall", 1), ("Done", "Fall", 1), ("Done:", "Fall", 0)] {
+            let mut c = Canvas::new(40, 3);
+            c.faults = Some(vec![]);
+            let x = c.put(4, 1, a, pal::TEXT, None);
+            c.put(x, 1, b, pal::TEXT, None);
+            assert_eq!(c.faults.unwrap().len(), n, "{a}{b}");
+        }
+    }
+    /// 棒のすぐ隣まで来た文を、どちらを先に描いても見つける。1桁空いていれば何も言わない
+    #[test]
+    fn text_touching_a_bar_is_a_fault() {
+        let look = |f: &dyn Fn(&mut Canvas)| { let mut c = Canvas::new(40, 3); c.faults = Some(vec![]); f(&mut c); c.faults.unwrap().len() };
+        let t = |c: &mut Canvas, x: i32| { c.put(x, 1, "Cruise", pal::TEXT, None); };
+        let b = |c: &mut Canvas| c.bar(10, 1, 8, 0.5, pal::GREEN, None);
+        for (x, n) in [(4, 1), (3, 0), (18, 1), (19, 0)] {
+            assert_eq!(look(&|c| { t(c, x); b(c); }), n, "文が先 {x}");
+            assert_eq!(look(&|c| { b(c); t(c, x); }), n, "棒が先 {x}");
+        }
+        // 上に開いた窓の文は、隠れた棒とは比べない
+        assert_eq!(look(&|c| { b(c); c.fill(0, 0, 40, 3, pal::BG); t(c, 4); }), 0);
     }
 }

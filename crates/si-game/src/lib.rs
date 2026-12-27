@@ -8,7 +8,9 @@
 pub mod text;
 pub mod action;
 pub mod bot;
+pub mod coach;
 pub mod contract;
+pub mod feats;
 pub mod foe;
 pub mod forecast;
 pub mod fx;
@@ -16,6 +18,7 @@ pub mod mech;
 pub mod profile;
 pub mod random;
 pub mod recorder;
+pub mod replay;
 pub mod run;
 pub mod score;
 pub mod tables;

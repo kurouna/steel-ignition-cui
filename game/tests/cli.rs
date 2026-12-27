@@ -21,8 +21,8 @@ fn a_shot_reads_but_never_writes_records() {
     let d = std::env::temp_dir().join(format!("si-cli-{}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
     let p = d.join("profile.txt");
-    let text = "steel-ignition 2\nlang=en\ntrained=1\nscore=r1,MSN01,4321,3000,321,1000,0,40.00,1\n";
-    std::fs::write(&p, text).unwrap();
+    let text = format!("steel-ignition 2\nlang=en\ntrained=1\nscore=r{},MSN01,4321,3000,321,1000,0,40.00,1\n", si_game::score::RULES);
+    std::fs::write(&p, &text).unwrap();
     let o = run(&["--shot", "--lang", "en", "--keys", "l"], Some(&p));
     let s = String::from_utf8_lossy(&o.stdout);
     assert!(o.status.success() && s.contains("4,321") && s.lines().count() == 72, "{s}");

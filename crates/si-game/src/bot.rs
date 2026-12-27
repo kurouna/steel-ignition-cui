@@ -17,6 +17,8 @@ impl Pilot {
         // 長い任務では、膝が焼ける前に速さを落とす
         let hot = r.mech.plant.knee[1].max(r.mech.plant.knee[0]);
         let k = if r.m.dist > 200.0 && k > 2 && (hot > 138.0 || r.gear == 2 && hot > 118.0) { 2 } else { k };
+        // 冷えた脚では急がない
+        let k = if r.mech.plant.thin() < 0.95 { k.min(2) } else { k };
         if r.gear != k { self.act(r, Action::GearTo(k)); }
     }
     fn set(&mut self, r: &mut Run, s: Switch, on: bool) { self.act(r, Action::Set(s, on)); }
@@ -75,7 +77,7 @@ impl Pilot {
             self.act(r, Action::Fire);
             self.act(r, Action::Weapon(0));
         }
-        if (r.gear == STOP || r.m.dist > 200.0 && r.gear == 2) && !fighting && self.plan != 3 && !r.brace { let g = [3, 4, 2][self.plan]; self.gear(r, g); }
+        if (r.gear == STOP || r.m.dist > 200.0 && r.gear == 2 && r.mech.plant.thin() >= 0.95) && !fighting && self.plan != 3 && !r.brace { let g = [3, 4, 2][self.plan]; self.gear(r, g); }
         self.steer(r, fighting);
     }
     /// 進路は人と同じように、ずれが目立ってから直す
@@ -85,7 +87,7 @@ impl Pilot {
     }
     fn steer_to(&mut self, r: &mut Run, p: si_sim::balance::V2) {
         let d = sub(p, r.mech.st.c);
-        let want = d[0].atan2(d[1]);
+        let want = si_sim::exact::atan2(d[0], d[1]);
         if wrap(want - r.hdg).abs() > 0.05 { self.act(r, Action::Head(want)); }
     }
     /// 起立手順。隔離で油圧が足りなければ、生きている系を戻す
@@ -162,8 +164,9 @@ impl Fix {
     }
 }
 /// 契約を1つ通す。plans は1本ごとの作戦、pick は2本目の行き先
-pub fn tour(def: &'static ContractDef, plans: [usize; 3], pick: usize, fix: Fix, seed: u64) -> Contract {
+pub fn tour(def: &'static ContractDef, plans: [usize; 3], pick: usize, fix: Fix, tune: usize, seed: u64) -> Contract {
     let mut c = Contract::new(def);
+    c.tune = tune;
     while let Some(m) = c.mission(pick) {
         let mut r = Run::new(&m, seed);
         fly(&mut r, plans[c.legs.len().min(2)]);

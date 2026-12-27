@@ -9,6 +9,7 @@ pub mod headless;
 pub mod keys;
 pub mod oracle;
 pub mod session;
+pub mod sound;
 pub mod store;
 pub mod term;
 pub mod ui;

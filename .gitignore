@@ -3,5 +3,7 @@
 *.log
 __pycache__/
 /frames.bin
+/frames.wav
 /*.mp4
 /x-post.txt
+/x-images/

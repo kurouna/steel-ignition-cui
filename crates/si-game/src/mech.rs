@@ -11,6 +11,8 @@ pub const GYROS: u32 = 3;
 pub const CARGO_T: f64 = 1.8;
 /// 燃料を捨てても残す量 [t]
 pub const FUEL_KEEP: f64 = 0.2;
+/// 捨てられない部分の重心の高さ [m]
+pub const DRY_Z: f64 = 4.202;
 
 /// 任務をまたいで残る損傷。契約が持ち越すのは、これと修理予算だけ
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -51,10 +53,12 @@ pub struct Mech {
     pub optics: f64,
     /// 主砲, 機関砲, 発煙弾
     pub ammo: [u32; 3],
+    /// 歩行の調整(tables::TUNES)
+    pub tune: usize,
 }
 impl Mech {
     pub fn new(wear: Wear, p: V2, yaw: f64) -> Mech {
-        let mut m = Mech { st: State::new(p, yaw), env: Env::default(), plant: Plant::default(), wear, carry: false, slip: 0.0, dry: 18.8, gun: 0, armor: 0, optics: 1.0, ammo: [9, 180, 2] };
+        let mut m = Mech { st: State::new(p, yaw), env: Env::default(), plant: Plant::default(), wear, carry: false, slip: 0.0, dry: 18.8, gun: 0, armor: 0, optics: 1.0, ammo: [9, 180, 2], tune: 0 };
         m.plant.gun = wear.arms[0];
         m.settle();
         m
@@ -65,10 +69,20 @@ impl Mech {
         self.plant.leak = self.wear.leak;
         self.env.load = self.weight() / 24.0;
         self.env.shift = DROPS.iter().fold([0.0; 2], |s, d| add(s, (d.shift)(self)));
-        for k in 0..2 { self.env.knee[k] = self.wear.knee[k] * self.plant.strength(k); }
+        self.env.high = self.height();
+        let t = &TUNES[self.tune];
+        self.env.lag = LAG * self.plant.thick() * t.lag;
+        self.plant.pump = t.pump;
+        self.st.w = self.env.omega();
+        let k = [0, 1].map(|k| self.wear.knee[k] * self.plant.strength(k));
+        // 強い脚の力を弱い脚へ回す
+        let d = (k[0] - k[1]) * t.even;
+        self.env.knee = if d > 0.0 { [k[0] - d, k[1] + d * PASS] } else { [k[0] - d * PASS, k[1] + d] };
     }
     /// いまの全備重量 [t]
     pub fn weight(&self) -> f64 { self.dry + DROPS.iter().map(|d| (d.carried)(self)).sum::<f64>() }
+    /// 全備の重心の高さ [m]。全部積んだ新品の機体で COM_H になる
+    pub fn height(&self) -> f64 { (self.dry * DRY_Z + DROPS.iter().map(|d| (d.carried)(self) * d.z).sum::<f64>()) / self.weight() }
     /// 番号 i の物を捨てた後の機体。捨てられないなら None
     pub fn without(&self, i: usize) -> Option<Mech> {
         let d = DROPS.get(i)?;
@@ -83,5 +97,7 @@ impl Mech {
     /// 起き上がれる見込みがあるか。隔離は戻せるので、油量と漏れで判断する
     pub fn can_rise(&self) -> bool { self.wear.gyro > 0 && (0..2).any(|k| self.plant.ceiling(k) > LIFT) }
 }
+/// 強い脚から弱い脚へ回した力のうち、届く割合
+const PASS: f64 = 0.7;
 /// 起立に要る油圧 [MPa]
 pub const LIFT: f64 = 21.0;

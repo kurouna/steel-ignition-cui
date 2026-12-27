@@ -4,7 +4,7 @@ use si_game::{action::*, mech::Side, run::Run, tables::STOP};
 
 /// 機体を動かさない、画面の側の操作
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Ui { Drops, Command, Page, Blocks, Help, Diag, Pause, Copy, Peek, Restart }
+pub enum Ui { Drops, Command, Coach, Sound, Page, Blocks, Help, Diag, Pause, Copy, Peek, Restart }
 #[derive(Clone, Copy)]
 pub enum Do { Act(fn(&Run) -> Action), Ui(Ui) }
 /// (一覧に出すキー, 説明, キーと操作)
@@ -39,9 +39,10 @@ pub static DRIVE: &[Row] = &[
     Row { keys: "V / G", help: "センサ切替 / 点の描き方", binds: &[(Char('v'), Do::Act(next_sensor)), (Char('g'), Do::Ui(Ui::Blocks))] },
     Row { keys: "K", help: "容器を抱える。艀に着いたら膝をつく", binds: &[(Char('k'), Do::Act(|_| Action::Kneel))] },
     Row { keys: "P", help: "計器の切替(小さい画面)", binds: &[(Char('p'), Do::Ui(Ui::Page))] },
+    Row { keys: "N / M", help: "次の一手 / 音 を出す・消す", binds: &[(Char('n'), Do::Ui(Ui::Coach)), (Char('m'), Do::Ui(Ui::Sound))] },
     Row { keys: ":", help: "命令を打つ。打つ間は時間が遅くなる", binds: &[(Char(':'), Do::Ui(Ui::Command)), (Char(';'), Do::Ui(Ui::Command))] },
     Row { keys: "F9", help: "端末の計測値", binds: &[(F(9), Do::Ui(Ui::Diag))] },
-    Row { keys: "Esc", help: "停止。やり直し・タイトル・終了", binds: &[(Esc, Do::Ui(Ui::Pause))] },
+    Row { keys: "Esc", help: "停止。やり直し・設定・タイトル・終了", binds: &[(Esc, Do::Ui(Ui::Pause))] },
 ];
 /// 倒れている間のキー
 pub static DOWN: &[Row] = &[
@@ -50,7 +51,7 @@ pub static DOWN: &[Row] = &[
     Row { keys: "F5", help: "転倒の原因を見る", binds: &[(F(5), Do::Ui(Ui::Peek))] },
     Row { keys: ":", help: "命令を打つ。打つ間は時間が遅くなる", binds: &[(Char(':'), Do::Ui(Ui::Command)), (Char(';'), Do::Ui(Ui::Command))] },
     Row { keys: "F9", help: "端末の計測値", binds: &[(F(9), Do::Ui(Ui::Diag))] },
-    Row { keys: "Esc", help: "停止。やり直し・タイトル・終了", binds: &[(Esc, Do::Ui(Ui::Pause))] },
+    Row { keys: "Esc", help: "停止。やり直し・設定・タイトル・終了", binds: &[(Esc, Do::Ui(Ui::Pause))] },
 ];
 pub fn find(rows: &'static [Row], k: KeyCode) -> Option<Do> { rows.iter().flat_map(|r| r.binds).find(|b| b.0 == k).map(|b| b.1) }
 

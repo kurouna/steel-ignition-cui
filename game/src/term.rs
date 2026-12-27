@@ -1,6 +1,8 @@
 //! 端末。何が起きても、抜ける時は元の状態へ戻す。
 use crate::{app::*, i18n, oracle, store::*, ui};
 use crossterm::{cursor, event::*, execute, queue, style::Print, terminal::*};
+use si_audio::Speaker;
+use si_game::replay::Replay;
 use si_render::{to_ascii, Canvas};
 use std::{io::{stdout, Write}, time::{Duration, Instant}};
 
@@ -43,14 +45,18 @@ fn measure(out: &mut impl Write) -> std::io::Result<Vec<char>> {
     Ok(v)
 }
 
-pub fn play() -> std::io::Result<()> {
+pub fn play(replay: Option<Replay>) -> std::io::Result<()> {
     let _guard = Guard::new()?;
     let mut out = stdout();
     let wide = measure(&mut out)?;
     let swap = |c: char| if !c.is_ascii() && (wide.contains(&c) || wide.contains(&DOTS) && matches!(c, '\u{2800}'..='\u{28FF}')) { to_ascii(c) } else { c };
     let mut a = App::new(Box::new(FileStore::new(path())), || Box::new(oracle::Thread::new()));
     a.pick_language();
-    a.seed = today();
+    // ランダム任務は毎回違う番号から。全員同じなのは「今日の任務」
+    a.seed = daily(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as u32));
+    a.day = today();
+    if let Some(p) = replay { a.watch(p); }
+    let mut voice = Voice::new();
     let mut prev: Option<Canvas> = None;
     let mut last = Instant::now();
     while !a.quit {
@@ -65,9 +71,11 @@ pub fn play() -> std::io::Result<()> {
         }
         let dt = last.elapsed().as_secs_f64().min(0.1);
         last = start;
+        a.day = today();
         a.meter.fps += (1.0 / dt.max(0.001) - a.meter.fps) * 0.1;
         let t = Instant::now();
         a.update(dt);
+        voice.play(&mut a);
         a.meter.sim_ms += (t.elapsed().as_secs_f64() * 1000.0 - a.meter.sim_ms) * 0.1;
         let (w, h) = size()?;
         let t = Instant::now();
@@ -82,6 +90,25 @@ pub fn play() -> std::io::Result<()> {
         if let Some(d) = FRAME.checked_sub(start.elapsed()) { std::thread::sleep(d); }
     }
     Ok(())
+}
+/// 音の出口。装置を開くのに時間がかかることがあるので、別の流れで開き、開くまでは黙っている
+struct Voice { wait: std::sync::mpsc::Receiver<Option<Speaker>>, out: Option<Speaker>, on: bool }
+impl Voice {
+    fn new() -> Voice {
+        let (tx, wait) = std::sync::mpsc::channel();
+        std::thread::spawn(move || { let _ = tx.send(Speaker::open()); });
+        Voice { wait, out: None, on: true }
+    }
+    fn play(&mut self, a: &mut App) {
+        if let Ok(s) = self.wait.try_recv() { self.out = s; }
+        let (cues, bed) = a.sounds();
+        let Some(s) = &self.out else { return };
+        let on = !a.profile.mute;
+        if !on { if std::mem::take(&mut self.on) { s.hush(); } return; }
+        self.on = true;
+        s.bed(bed);
+        for c in cues { s.play(c); }
+    }
 }
 /// 端末が使えなかった時の説明
 pub fn failed(e: std::io::Error) -> String { i18n::set(i18n::find(&i18n::system_locale())); t!("端末を初期化できません: {0}", e) }

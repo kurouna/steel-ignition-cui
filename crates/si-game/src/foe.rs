@@ -1,6 +1,6 @@
 //! 敵の1機。探す → 捉える → 狙う(3秒) → 撃つ → 装填、を繰り返す。
 use crate::tables::*;
-use si_sim::balance::*;
+use si_sim::{balance::*, exact::sin};
 
 /// 狙い始めてから撃つまで [秒]
 pub const AIM: f64 = 3.0;
@@ -46,8 +46,8 @@ impl Foe {
     /// 次に居たい場所
     fn want(&self, t: f64, me: V2) -> V2 {
         match self.place {
-            Place::Behind { x, .. } => [x * 0.8 - 7.0 + 11.0 * (t * 0.11).sin(), me[1] + 120.0],
-            Place::Block { at } => [at[0] + 3.0 * (t * 0.2).sin(), at[1]],
+            Place::Behind { x, .. } => [x * 0.8 - 7.0 + 11.0 * sin(t * 0.11), me[1] + 120.0],
+            Place::Block { at } => [at[0] + 3.0 * sin(t * 0.2), at[1]],
         }
     }
     pub fn walk(&mut self, t: f64, dt: f64, me: V2) {

@@ -596,12 +596,12 @@ fn recovery(cv: &mut Canvas, g: &Game, vx: i32, vy: i32, vw: i32, vh: i32) {
         let yy = y + 5 + i as i32 * 2;
         let (m, c) = if i < g.recover { ("済", GREEN) } else if i == g.recover { ("▶ ", CAUTION) } else { ("  ", DIM) };
         cv.put(x + 4, yy, m, c, None);
-        cv.put(x + 8, yy, &t!("{0}. {1}", (i + 1), (st[i])), if i == g.recover { TEXT } else { c }, None);
+        cv.put(x + 9, yy, &t!("{0}. {1}", (i + 1), (st[i])), if i == g.recover { TEXT } else { c }, None);
         cv.put(x + 46, yy, key[i], if i == g.recover { CMD } else { DIM }, None);
         if i == 1 && g.recover == 1 { cv.bar(x + 58, yy, 18, g.recover_n as f32 / 3.0, CMD, None); }
     }
     cv.put(x + 4, y + 13, "作動油圧 A系", DIM, None);
-    cv.bar(x + 19, y + 13, 24, (g.plant.press[0] / 35.0) as f32, GREEN, Some(0.6));
+    cv.bar(x + 20, y + 13, 23, (g.plant.press[0] / 35.0) as f32, GREEN, Some(0.6));
     cv.put(x + 46, y + 13, &t!("{0} MPa  (起立に 21 必要)", format!("{:.1}", g.plant.press[0])), TEXT, None);
     // 倒れた直後に、何が悪かったかを短く伝える
     if let (Some(a), Some(b)) = (g.whatif.first(), g.whatif.get(2)) {
@@ -1073,7 +1073,7 @@ fn boot(cv: &mut Canvas, g: &Game) {
         let y = 13 + i as i32 * gap;
         let on = g.boot > *k;
         cv.put(a, y, n, if on { TEXT } else { DIM }, None);
-        cv.bar(a + 18, y, rw - 42, if on { *v } else { 0.0 }, GREEN, None);
+        cv.bar(a + 19, y, rw - 43, if on { *v } else { 0.0 }, GREEN, None);
         right(cv, rx + rw - 3, y, if on { s } else { "---" }, if on { GREEN } else { FRAME });
     }
     let y = 13 + sys.len() as i32 * gap + 1;
@@ -1235,7 +1235,7 @@ fn review(cv: &mut Canvas, g: &Game) {
         for (i, (n, p)) in g.whatif.iter().enumerate() {
             let yy = y2 + 2 + i as i32 * gap;
             cv.put(cx + 3, yy, n, if i == 0 { TEXT } else { CMD }, None);
-            cv.bar(cx + 23, yy, gw2 - 35, *p as f32, pcol(*p), None);
+            cv.bar(cx + 24, yy, gw2 - 36, *p as f32, pcol(*p), None);
             right(cv, cx + gw2 - 2, yy, &t!("転倒 {0}%", (pct(*p))), pcol(*p));
         }
         if !g.whatif.is_empty() { cv.put(cx + 3, y2 + h2 - 2, "同じ物理で各4000通りを計算", DIM, None); }

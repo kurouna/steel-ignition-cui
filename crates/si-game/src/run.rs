@@ -2,7 +2,7 @@
 //!
 //! 同じ種と同じ操作の列なら、画面の速さや先読みの有無に関わらず同じ結果になる。
 use crate::{action::*, foe::*, fx::Fx, mech::*, tables::*, text::*};
-use si_sim::{balance::*, foresight::RECOIL_LEVER, lidar::World, plant::BURN, Rng};
+use si_sim::{balance::*, exact::{atan2, cos, sin}, lidar::World, plant::BURN, Rng};
 use std::f64::consts::PI;
 use std::sync::OnceLock;
 
@@ -14,6 +14,12 @@ pub const GRACE: f64 = 60.0;
 pub const PORT: f64 = 9.0;
 /// 容器に手が届く距離 [m]
 pub const GRAB: f64 = 6.0;
+
+/// 床の限界を 1t 超えるごとに増える、着地点のばらつき [m]
+pub const SAG: f64 = 0.06;
+
+/// 短縮起動で浮く期限 [秒]
+pub const QUICK: f64 = 25.0;
 
 /// 未帰還の理由
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -27,7 +33,7 @@ impl Loss {
 pub enum Outcome { Home, Lost(Loss) }
 
 pub fn wrap(a: f64) -> f64 { (a + PI).rem_euclid(2.0 * PI) - PI }
-fn unit(a: f64) -> V2 { [a.sin(), a.cos()] }
+fn unit(a: f64) -> V2 { [sin(a), cos(a)] }
 
 #[derive(Clone)]
 pub struct Run {
@@ -84,10 +90,16 @@ pub struct Run {
     pub used: [u32; 3],
     pub burnt: f64,
     pub falls: u32,
+    /// 脚に受けて請求が増えた数と、当たった弾の全部
     pub hits: u32,
+    pub struck: u32,
+    /// 一度でも狙いを付けられたか
+    pub spotted: bool,
     pub home: bool,
     pub outcome: Option<Outcome>,
     cues: Vec<Cue>,
+    /// 練習で、周りの街を作ってある区画
+    lot: Option<(i32, i32)>,
     /// 出発時の損傷。請求は、ここから増えた分だけ
     pub start: Wear,
     /// 訓練。敵は撃たず、潮も満ちず、負けもない
@@ -116,6 +128,7 @@ impl Run {
         let (at, yaw) = if homeward { ([0.0, m.dist], PI) } else { ([0.0, 0.0], 0.0) };
         let mut mech = Mech::new(m.wear, at, yaw);
         mech.plant.fuel = m.fuel;
+        mech.tune = m.tune;
         mech.ammo = [m.shells, 180, m.smoke];
         if let Some(k) = kit { k.fit(&mut mech); }
         if homeward {
@@ -129,19 +142,28 @@ impl Run {
         mech.env.mu = m.mu;
         mech.settle();
         let foes: Vec<Foe> = m.foes.iter().enumerate().map(|(i, s)| Foe::new(i + 1, s, at, 0.0)).collect();
-        let gun = foes.first().and_then(|f| f.def.parts.iter().position(|p| p.role == if homeward { Role::Leg } else { Role::Gun })).unwrap_or(0);
+        // 後ろから追う敵は脚を、道を塞ぐ敵は砲を止める
+        let blocked = m.foes.first().is_some_and(|s| matches!(s.place, Place::Block { .. }));
+        let gun = foes.first().and_then(|f| f.def.parts.iter().position(|p| p.role == if homeward && !blocked { Role::Leg } else { Role::Gun })).unwrap_or(0);
         let mut r = Run {
             map: (get(MAPS, m.map).build)(&mut Rng::new(m.number as u64 * 31 + m.draw as u64)),
             foes, target: 0, t: 0.0, ticks: 0, gear: if homeward { 2 } else { STOP }, hdg: yaw, brace: false, torso: 0.0, torso_cmd: 0.0, pitch: -0.02, weapon: 0, part: gun, sensor: Sensor::Fusion,
             reload: 0.0, jolt: 0.0, sway: [0.0; 2], ou: [0.0; 2], smoke: 0.0, gusts: vec![], flare: 0.0, ping: 0.0, ping_wait: 0.0, drift: [0.0; 2], brace_at: -9.0, fall_t: None, fall_side: 1.0, recover: 0, recover_n: 0,
-            left: m.limit, late: 0.0, clock: 0.0, splits: [None; 3], cargo_at: match m.goal { Goal::Fetch { at } => Some(at), Goal::Home => None }, fetched: homeward, dropped: vec![], used: [0; 3], burnt: 0.0, falls: 0, hits: 0,
-            home: false, outcome: None, cues: m.cues.to_vec(), start: mech.wear, calm: false, events: vec![], wind: rng(1), dice: rng(2), foe_rng: rng(3), sway_rng: rng(4), m: m.clone(), mech,
+            left: m.limit + if kit.is_some_and(|k| k.quick) { QUICK } else { 0.0 }, late: 0.0, clock: 0.0, splits: [None; 3], cargo_at: match m.goal { Goal::Fetch { at } => Some(at), Goal::Home => None }, fetched: homeward, dropped: vec![], used: [0; 3], burnt: 0.0, falls: 0, hits: 0, struck: 0, spotted: false,
+            home: false, outcome: None, cues: m.cues.to_vec(), lot: None, start: mech.wear, calm: false, events: vec![], wind: rng(1), dice: rng(2), foe_rng: rng(3), sway_rng: rng(4), m: m.clone(), mech,
         };
         if homeward { r.say("ARM", Lv::Good, "容器 1.8t 把持。艀まで帰る"); }
         r.say("OPS", Lv::Radio, m.hint);
         r
     }
     pub fn training(seed: u64) -> Run { let mut r = Run::new(&TRAINING, seed); r.calm = true; r }
+    /// 敵も期限も無い練習
+    pub fn ride(hurt: bool, seed: u64) -> Run {
+        let mut r = Run::new(&Mission { wear: if hurt { Wear::HURT } else { Wear::NEW }, ..RIDE.clone() }, seed);
+        r.calm = true;
+        if !hurt { r.mech.carry = false; r.mech.settle(); r.events.retain(|e| !matches!(e, Event::Log("ARM", ..))); }
+        r
+    }
 
     // ───────── 読み取り ─────────
 
@@ -151,7 +173,7 @@ impl Run {
     pub fn won(&self) -> bool { self.outcome == Some(Outcome::Home) }
     pub fn aim_yaw(&self) -> f64 { self.mech.st.yaw + self.torso }
     pub fn range(&self) -> f64 { self.foe().map_or(0.0, |f| len(sub(f.p, self.mech.st.c))) }
-    pub fn bearing(&self) -> f64 { self.foe().map_or(self.aim_yaw(), |f| { let d = sub(f.p, self.mech.st.c); d[0].atan2(d[1]) }) }
+    pub fn bearing(&self) -> f64 { self.foe().map_or(self.aim_yaw(), |f| { let d = sub(f.p, self.mech.st.c); atan2(d[0], d[1]) }) }
     pub fn arm(&self) -> &'static WeaponDef { weapon(&self.mech, self.weapon) }
     pub fn part(&self) -> Option<&'static PartDef> { self.foe().and_then(|f| f.def.parts.get(self.part)) }
     /// 溜まった出来事を受け取る
@@ -181,6 +203,10 @@ impl Run {
     pub fn threat(&self) -> Option<(f64, f64)> { self.foes.iter().filter(|e| e.can_fire()).map(|e| (e.fire_at - self.t, e.track)).min_by(|a, b| a.0.total_cmp(&b.0)) }
     /// 狙われていて、当てられうる
     pub fn aimed_at(&self) -> Option<f64> { self.threat().filter(|q| q.0 <= AIM && q.1 >= LOCK && !self.calm).map(|q| q.0.max(0.0)) }
+    /// その敵がいま撃った場合に当たる割合。遅いほど、よく捉えられているほど当たる
+    fn odds_of(&self, e: &Foe) -> f64 { ((e.track - 0.30) * (1.7 - 0.16 * self.mech.st.speed().abs())).clamp(0.0, 1.0) }
+    /// 狙っている敵の弾が当たる割合。狙われていなければ None
+    pub fn odds(&self) -> Option<f64> { self.foes.iter().filter(|e| e.can_fire() && e.track >= LOCK && e.fire_at - self.t <= AIM && !self.calm).min_by(|a, b| a.fire_at.total_cmp(&b.fire_at)).map(|e| self.odds_of(e)) }
     /// 見つかりやすさの内訳: 熱, 灯火, 測距, 動き, 発砲
     pub fn exposure(&self) -> [f64; 5] {
         let p = &self.mech.plant;
@@ -193,7 +219,7 @@ impl Run {
     pub fn oil_left(&self) -> Option<(usize, f64)> { let p = &self.mech.plant; (0..2).filter(|k| p.leak[*k] > 0.0 && !p.isolated[*k]).map(|k| (k, p.reservoir[k] * 1.8 / p.leak[k])).min_by(|a, b| a.1.total_cmp(&b.1)) }
     pub fn in_smoke(&self) -> bool { self.smoke > 0.0 }
     /// 重心の偏り。荷の重さと、反動や風で押された分(機体座標、m)
-    pub fn bias(&self) -> V2 { add(self.mech.env.shift, mul(self.drift, 1.0 / OMEGA)) }
+    pub fn bias(&self) -> V2 { add(self.mech.env.shift, mul(self.drift, 1.0 / self.mech.st.w)) }
     /// 測距が戻らない割合
     pub fn dropout(&self) -> f64 { (self.mech.wear.noise + self.m.fog).min(0.9) }
     /// 風もばらつきも無い場合の、これから踏む足跡 (位置, 向き, 脚)
@@ -265,7 +291,7 @@ impl Run {
     pub fn roughness(&self, k: f64) -> f64 {
         let p = &self.mech.plant;
         let over = self.m.deck.map_or(0.0, |d| (self.mech.weight() - d).max(0.0));
-        0.10 + self.ground(k < 1.0).0 + if p.lights { 0.0 } else { 0.03 } + if p.active && p.bus[2] { 0.03 * self.dropout() } else { 0.03 } + 0.09 * self.jolt * k + 0.06 * over
+        0.10 + self.ground(k < 1.0).0 + if p.lights { 0.0 } else { 0.03 } + if p.active && p.bus[2] { 0.03 * self.dropout() } else { 0.03 } + 0.09 * self.jolt * k + SAG * over
     }
     /// 状態の指紋。再生や別の画面速度で同じ結果になったかを比べる
     pub fn fingerprint(&self) -> u64 {
@@ -290,7 +316,7 @@ impl Run {
         let s = &self.mech.st;
         if s.mode != Mode::Walk { return; }
         let ph = (s.t / step_time(s.vcmd)).clamp(0.0, 1.0);
-        self.jolt = (self.jolt + base + air * (ph * PI).sin()).min(2.0);
+        self.jolt = (self.jolt + base + air * sin(ph * PI)).min(2.0);
     }
     /// 効果を1つ起こす
     pub fn fx(&mut self, f: &Fx) {
@@ -458,7 +484,8 @@ impl Run {
         let g = [self.dice.n(), self.dice.n()];
         let shot = if self.why_not().is_some() { None } else { self.center().map(|c| add(c, mul(g, self.sigma()))) };
         let j = mul(unit(self.aim_yaw()), -d.kick);
-        self.mech.st.impulse(j, RECOIL_LEVER, &self.mech.env);
+        self.mech.st.impulse(j, self.mech.env.lever(), &self.mech.env);
+        if self.mech.st.stall > 0.2 { self.say("HYD", Lv::Caution, "反動で脚の逃し弁が開いた。[B] で踏ん張れば開かない"); }
         self.mech.plant.barrel += d.heat;
         self.flare = d.flare;
         self.land(shot);
@@ -477,6 +504,7 @@ impl Run {
         if e.is_broken(i) { return self.say("FCS", Lv::Info, "命中 効果なし"); }
         e.smash(i);
         let (id, down) = (e.id, e.down);
+        self.events.push(Event::Broke { part: p.name, id, down });
         self.say("FCS", Lv::Good, msg!("命中 {0} 貫通{1}", p.name, broke(p.role)));
         if down { self.say("FCS", Lv::Good, msg!("T{0} 行動停止", id)); }
     }
@@ -508,6 +536,7 @@ impl Run {
         self.arrive();
         for i in 0..self.foes.len() { self.foe_step(i); }
         self.cues();
+        self.scenery();
         self.contact();
         self.check();
     }
@@ -538,7 +567,7 @@ impl Run {
         let side = if s.stance == 0 { -1.0 } else { 1.0 };
         let q = (2.0 * DT / 0.5f64).sqrt() * sd;
         for i in 0..2 { self.ou[i] += -self.ou[i] * DT / 0.5 + q * self.sway_rng.n(); }
-        self.sway = [a * side * (ph * PI).sin() + self.ou[0], 0.55 * a * (2.0 * ph * PI).sin() + 0.6 * self.ou[1]];
+        self.sway = [a * side * sin(ph * PI) + self.ou[0], 0.55 * a * sin(2.0 * ph * PI) + 0.6 * self.ou[1]];
     }
     fn decay(&mut self) {
         self.jolt *= 1.0 - DT / 1.2;
@@ -573,33 +602,49 @@ impl Run {
         self.say("EVT", Lv::Warn, d.say);
         self.events.push(Event::Shock(0.6));
     }
-    /// 建物や荷に当たったら、壁へ向かう分だけ止まる
+    /// 練習の街は、歩いた先へ作り足す
+    fn scenery(&mut self) {
+        let at = lot(self.mech.st.c);
+        if !self.calm || self.lot == Some(at) { return; }
+        let (map, zones) = around(at);
+        (self.map, self.m.zones, self.lot) = (map, zones.into(), Some(at));
+    }
+    /// 建物や荷に当たったら、壁へ向かう分だけ止まる。岸の先も同じ
     fn contact(&mut self) {
         const R: f64 = 1.4;
         let c = self.mech.st.c;
-        let hit = self.map.blocks.iter().filter(|b| b.hi[2] > 2.0 && b.lo[2] < 6.0).find_map(|b| {
+        let hit = self.map.blocks.iter().filter(|b| b.hi[2] > 1.5 && b.lo[2] < 6.0).find_map(|b| {
             let (x0, x1, y0, y1) = (b.lo[0] as f64 - R, b.hi[0] as f64 + R, b.lo[1] as f64 - R, b.hi[1] as f64 + R);
             if c[0] <= x0 || c[0] >= x1 || c[1] <= y0 || c[1] >= y1 { return None; }
             // 最も浅い面から外へ押し出す
             [([-1.0, 0.0], c[0] - x0), ([1.0, 0.0], x1 - c[0]), ([0.0, -1.0], c[1] - y0), ([0.0, 1.0], y1 - c[1])].into_iter().min_by(|a, b| a.1.total_cmp(&b.1))
         });
-        let Some((n, _)) = hit else { return };
+        let shore = (c[0] > self.map.shore_x as f64 - R).then_some(([-1.0, 0.0], 0.0));
+        let (sea, Some((n, _))) = (hit.is_none(), hit.or(shore)) else { return };
         let into = -(self.mech.st.v[0] * n[0] + self.mech.st.v[1] * n[1]);
         if into <= 0.0 || self.down() { return; }
         self.mech.st.v = add(self.mech.st.v, mul(n, into * 1.25));
         let ahead = unit(self.mech.st.yaw);
         let toward = -(ahead[0] * n[0] + ahead[1] * n[1]) * GEARS[self.gear].1;
-        if toward > 0.1 && self.gear != STOP { self.gear = STOP; self.events.push(Event::Shock(1.0)); self.say("NAV", Lv::Caution, "障害物に接触。離れる向きへ動かす"); }
+        if toward > 0.1 && self.gear != STOP { self.gear = STOP; self.events.push(Event::Shock(1.0)); self.say("NAV", Lv::Caution, if sea { "岸の端。この先は海で、歩けない" } else { "障害物に接触。離れる向きへ動かす" }); }
     }
     fn check(&mut self) {
-        if self.calm || self.over() { return; }
+        if self.over() { return; }
+        if self.calm {
+            // 練習では、尽きた物を戻し、必ず起き上がれるようにする
+            for (a, n) in self.mech.ammo.iter_mut().zip([self.m.shells, 180, self.m.smoke]) { if *a == 0 { *a = n; } }
+            let p = &mut self.mech.plant;
+            if p.fuel <= 0.05 { p.fuel = self.m.fuel; }
+            if self.down() { self.mech.wear.gyro = self.mech.wear.gyro.max(1); for q in &mut self.mech.plant.reservoir { *q = q.max(60.0); } }
+            return;
+        }
         let p = &self.mech.plant;
         if self.down() && !self.mech.can_rise() { self.end(Outcome::Lost(Loss::Stuck)); }
         else if self.late >= GRACE { self.end(Outcome::Lost(Loss::Left)); }
         else if !self.home && p.fuel <= 0.0 && p.battery <= 0.0 { self.end(Outcome::Lost(Loss::Power)); }
     }
     fn foe_step(&mut self, i: usize) {
-        let (me, v) = (self.mech.st.c, self.mech.st.speed().abs());
+        let me = self.mech.st.c;
         let mut e = self.foes[i];
         if e.down { return; }
         e.walk(self.t, DT, me);
@@ -621,20 +666,20 @@ impl Run {
             }
             return;
         }
+        self.spotted = true;
         if self.t <= e.fire_at { return; }
-        let first = e.shots == 0;
         let wait = self.m.reload * if e.lost(Role::Leg) > 0 { 1.5 } else { 1.0 };
         { let e = &mut self.foes[i]; e.shots += 1; e.dodged = false; e.peak = 0.0; e.fire_at = self.t + wait; }
         self.events.push(Event::Shock(1.0));
-        // 遅いほど、よく捉えられているほど当たる
-        let hit = first || self.foe_rng.u() < (e.track - 0.30) * (1.7 - 0.16 * v);
-        if !hit { return self.say("SNS", Lv::Caution, msg!("至近弾。再装填 {0}秒、今のうちに動ける", format!("{wait:.0}"))); }
+        // 初弾も同じ式で決める。画面に出した割合のとおりになる
+        if self.foe_rng.u() >= self.odds_of(&e) { self.events.push(Event::Missed); return self.say("SNS", Lv::Caution, msg!("至近弾。再装填 {0}秒、今のうちに動ける", format!("{wait:.0}"))); }
         let d = sub(me, e.p);
         self.mech.st.impulse(mul(d, e.def.hit / len(d).max(1.0)), 1.0, &self.mech.env);
         self.events.push(Event::Struck);
         let h = HITS.iter().find(|h| (h.ok)(&self.mech)).expect("the last row matches anything");
         for f in h.fx { self.fx(f); }
         self.hits += h.legs as u32;
+        self.struck += 1;
         self.say(h.sys, Lv::Warn, h.say);
         for (s, m) in h.also { self.say(s, if *s == "OPS" { Lv::Radio } else { Lv::Caution }, *m); }
     }

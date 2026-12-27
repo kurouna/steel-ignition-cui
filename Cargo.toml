@@ -1,10 +1,10 @@
 [workspace]
-members = ["crates/si-sim", "crates/si-render", "crates/si-game", "game", "mock"]
+members = ["crates/si-sim", "crates/si-render", "crates/si-game", "crates/si-audio", "game", "mock"]
 default-members = ["game"]
 resolver = "2"
 
 [workspace.package]
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/kurouna/steel-ignition-cui"

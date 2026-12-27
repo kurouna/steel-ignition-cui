@@ -5,7 +5,7 @@ use si_game::{contract::Contract, forecast::REPAIR_ROWS, tables::*};
 pub fn draw(cv: &mut Canvas, a: &App, s: &Shop) {
     let (w, h) = (cv.w as i32, cv.h as i32);
     header(cv, a, "REPAIR");
-    let Some(c) = &a.contract else { return };
+    let Some(c) = &a.profile.ongoing else { return };
     // 広い画面でも、表の左右が離れないよう幅を抑えて中央に置く
     let tw = (w - 2).min(178);
     let (x0, y0) = ((w - tw) / 2, ((h - 42) / 3).max(2));
@@ -38,6 +38,11 @@ pub fn draw(cv: &mut Canvas, a: &App, s: &Shop) {
     right(cv, x0 + lw - 2, y, &format!("{} → {}", num(c.budget), num(c.budget - cost)), if cost > 0 { CMD } else { TEXT });
     cv.bar(x0 + 3, y + 1, lw - 6, (c.budget - cost) as f32 / c.def.budget as f32, GREEN, None);
     for (i, s) in ["残した予算は、そのまま契約の得点になる。", "直さない損傷は、次の任務へ持ち越す。"].iter().enumerate() { cv.put(x0 + 3, y + 3 + i as i32, s, DIM, None); }
+    // 歩行の調整。ただで何度でも変えられる
+    let y = y0 + 27;
+    let mut xx = cv.put(x0 + 3, y, "[T] 歩行調整", CMD, None) + 2;
+    for (i, d) in TUNES.iter().enumerate() { let on = i == c.tune; xx = cv.put(xx, y, &t!(" {0} ", d.name), if on { BG } else { DIM }, if on { Some(CMD) } else { None }) + 1; }
+    for (i, l) in fold(tr(TUNES[c.tune].note), lw as usize - 6).iter().enumerate().take(2) { cv.put(x0 + 3, y + 1 + i as i32, l, DIM, None); }
     // 右: 行き先と、直した場合の見通し
     let (x, rw) = (x0 + lw, tw - lw);
     cv.panel(x, y0, rw, 12, "NEXT  次の任務", CMD);
@@ -47,19 +52,62 @@ pub fn draw(cv: &mut Canvas, a: &App, s: &Shop) {
         let yy = y0 + 2 + i as i32 * 4;
         cv.put(x + 2, yy, &t!("{0} {1} {2} ", (if on { "▶" } else { " " }), m.id, m.name), if on { BG } else { DIM }, if on { Some(GREEN) } else { None });
         cv.put(x + 4, yy + 1, &clip(tr(m.hint), rw as usize - 6), if on { TEXT } else { DIM }, None);
-        cv.put(x + 4, yy + 2, &t!("期限 {0}  突風 {1}  敵 {2}", (clock(m.limit)), format!("{:.2}", m.gust), m.foes.len()), DIM, None);
+        // 期限に間に合う速さを、下の転倒率と見比べられるように出す
+        cv.put(x + 4, yy + 2, &t!("期限 {0} (平均 {1} m/s)  突風 {2}  敵 {3}", (clock(m.limit)), format!("{:.1}", m.dist / m.limit), format!("{:.2}", m.gust), m.foes.len()), DIM, None);
+        let mut xx = cv.put(x + 4, yy + 3, "転倒率", DIM, None) + 2;
+        for (n, p) in ["巡航", "速歩", "速歩で被弾"].iter().zip(way(a, i)) { let (s, c) = risk(p); xx = cv.put(xx, yy + 3, n, DIM, None) + 1; xx = cv.put(xx, yy + 3, &t!("{0}%", s.trim_start()), c, None) + 3; }
     }
     cv.put(x + 2, y0 + 10, if o.len() > 1 { "[←][→] 行き先を変える" } else { "行き先は1つだけ" }, DIM, None);
     cv.panel(x, y0 + 12, rw, ph - 12, "FORESIGHT  容器を抱えた時の転倒率", CMD);
-    right(cv, x + rw - 16, y0 + 14, "修理前", DIM);
-    right(cv, x + rw - 3, y0 + 14, "修理後", DIM);
+    right(cv, x + rw - 16, y0 + 14, "何もしない", DIM);
+    right(cv, x + rw - 3, y0 + 14, "この整備", DIM);
     for (i, (k, hit)) in REPAIR_ROWS.iter().enumerate() {
         let yy = y0 + 16 + i as i32 * 2;
         cv.put(x + 3, yy, &t!("{0} {1}{2}", (GEARS[*k].0), format!("{:.1} m/s", GEARS[*k].1), (if *hit { " で被弾" } else { "" })), TEXT, None);
         for (j, xx) in [(0, x + rw - 16), (1, x + rw - 3)] { let (s, c) = risk(a.bench.p(i * 2 + j)); right(cv, xx, yy, &t!("{0}%", s), c); }
     }
     cv.put(x + 3, y0 + 25, "漏れた系統は、隔離した力(85%)で計算", DIM, None);
-    cv.put(1, h - 1, "↑↓ 選ぶ   Space 直す/やめる   ←→ 行き先   Enter 出撃   H 操作一覧   Esc 停止", DIM, None);
+    let y = y0 + ph + 1;
+    if h - y > 12 { progress(cv, c, x0, y, tw, 12.min(h - y - 1)); }
+    cv.put(1, h - 1, if c.legs.is_empty() { "↑↓ 選ぶ   Space 直す/やめる   T 歩行調整   ←→ 行き先   Enter 出撃   H 操作一覧   Esc 停止" } else { "↑↓ 選ぶ   Space 直す/やめる   T 歩行調整   ←→ 行き先   Enter 出撃   N 最初からやり直す   H 操作一覧   Esc 停止" }, DIM, None);
+    if s.drop {
+        let w0 = 72;
+        let (x, y) = ((w - w0) / 2, h / 2 - 4);
+        cv.panel(x, y, w0, 7, "CONTRACT  破棄", WARN);
+        cv.put(x + 4, y + 2, "ここまでの得点と修理予算を捨てて、1本目から始める。", TEXT, None);
+        cv.put(x + 4, y + 4, "[Enter] 破棄して最初から   他のキーで戻る", CMD, None);
+    }
+}
+/// 行き先 o の転倒率。選んだ修理と調整をした場合で、並びは app::WAYS
+pub fn way(a: &App, o: usize) -> [Option<f64>; 3] { [0, 1, 2].map(|k| a.bench.p(REPAIR_ROWS.len() * 2 + o * WAYS.len() + k)) }
+/// 契約の現在地。得点の積み上がりと、修理予算の推移
+fn progress(cv: &mut Canvas, c: &Contract, x: i32, y: i32, w: i32, h: i32) {
+    cv.panel(x, y, w, h, "PROGRESS  契約の現在地", GREEN);
+    let top = c.def.ranks[0] as f32 * 1.05;
+    let bw = w * 54 / 100 - 40;
+    let mut sum = 0;
+    for i in 0..c.def.legs.len() {
+        let yy = y + 2 + i as i32;
+        let l = c.legs.get(i);
+        sum += l.map_or(0, |l| l.points);
+        cv.put(x + 3, yy, &t!("{0}本目", (i + 1)), if l.is_some() { TEXT } else { DIM }, None);
+        cv.put(x + 12, yy, l.map_or("--", |l| l.id.as_str()), DIM, None);
+        cv.bar(x + 20, yy, bw, if l.is_some() { sum as f32 / top } else { 0.0 }, GREEN, None);
+        right(cv, x + 32 + bw, yy, &l.map_or("--".into(), |_| num(sum)), if l.is_some() { TEXT } else { DIM });
+    }
+    // 評価の下限を同じ物差しの上に並べる
+    let yy = y + 3 + c.def.legs.len() as i32;
+    cv.put(x + 3, yy, "評価", DIM, None);
+    let now = score::rank(c.points(), &c.def.ranks);
+    for (r, p) in ['S', 'A', 'B', 'C'].iter().zip(c.def.ranks) { cv.put(x + 20 + (p as f32 / top * bw as f32) as i32, yy, &r.to_string(), if *r == now { CMD } else { DIM }, None); }
+    if let Some((r, n)) = score::to_next(c.points(), &c.def.ranks) { cv.put(x + 3, yy + 2, &t!("いまの得点 {0}。{1} まで あと {2}点", num(c.points()), r, num(n)), CMD, None); }
+    if c.breaks > 0 { cv.put(x + 3, yy + 3, &t!("出撃の中断 {0}回 -{1}点", c.breaks, num(c.breaks as i32 * si_game::contract::BREAK)), CAUTION, None); }
+    let x2 = x + w * 54 / 100 + 2;
+    let bw = x + w - x2 - 30;
+    cv.put(x2, y + 1, "修理予算の推移", DIM, None);
+    let max = c.legs.iter().map(|l| l.left).chain([c.def.budget, c.budget]).max().unwrap().max(1) as f32;
+    let rows = std::iter::once((tr("始め").to_string(), c.def.budget)).chain(c.legs.iter().enumerate().map(|(i, l)| (t!("{0}本目の後", (i + 1)), l.left))).chain([(tr("いま").to_string(), c.budget)]);
+    for (i, (n, v)) in rows.enumerate().take(h as usize - 3) { let yy = y + 2 + i as i32; cv.put(x2, yy, &n, TEXT, None); cv.bar(x2 + 16, yy, bw, v.max(0) as f32 / max, if v < 0 { WARN } else { CMD }, None); right(cv, x + w - 2, yy, &num(v), if v < 0 { WARN } else { TEXT }); }
 }
 /// 修理する部位の、いまの状態
 fn state(w: &Wear, d: &RepairDef) -> String {

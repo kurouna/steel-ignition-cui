@@ -1,7 +1,7 @@
 //! 前方センサ。点群と記号と文字札だけで外を見せる。
 use super::{cockpit::sides, *};
 use crate::app::Opts;
-use si_game::{action::Sensor, foe::*, forecast::What, recorder::*, tables::*};
+use si_game::{action::Sensor, coach, foe::*, forecast::What, recorder::*, run::wrap, tables::*};
 use si_render::{math::hash, View};
 use si_sim::balance::*;
 
@@ -100,6 +100,18 @@ pub fn view(cv: &mut Canvas, g: &Session, o: &Opts, x: i32, y: i32, w: i32, h: i
     if let Some(px) = rel(r.hdg) { cv.put(px - 1, vy + 1, "[CMD]", CMD, None); }
     if let Some(px) = rel(m.st.yaw) { cv.put(px, vy + 2, "┴ 脚", GREEN, None); }
     if let Some(px) = r.foe().and_then(|_| rel(r.bearing())) { cv.put(px, vy + 1, "◆", ENEMY, None); }
+    // 目的地の向き。視界の外にある時は、向くべき側の端に出す
+    if !r.calm {
+        let (p, d) = r.goal();
+        let to = sub(p, m.st.c);
+        let s = t!(if r.fetched { "▣ 艀 {0}m" } else { "■ 容器 {0}m" }, format!("{d:.0}"));
+        let sn = sw(&s) as i32;
+        match rel(to[0].atan2(to[1])) {
+            Some(px) => { cv.put((px - sn / 2).clamp(vx + 1, vx + vw - sn - 1), vy + 3, &s, GREEN, None); }
+            None if wrap(to[0].atan2(to[1]) - yaw) < 0.0 => { cv.put(vx + 1, vy + 3, &format!("◀◀ {s}"), GREEN, None); }
+            None => { cv.put(vx + vw - sn - 4, vy + 3, &format!("{s} ▶▶"), GREEN, None); }
+        }
+    }
     // 仰角と水平線
     let pl = 40.min(vw / 2 - 6);
     for p in [-10.0f32, -5.0, 0.0, 5.0, 10.0] {
@@ -156,10 +168,26 @@ pub fn view(cv: &mut Canvas, g: &Session, o: &Opts, x: i32, y: i32, w: i32, h: i
         if rc == GREEN || rc == DIM { cv.put(cx - sw(&s) as i32 / 2, cy + 5, &s, rc, None); } else { cv.put(cx - sw(&s) as i32 / 2, cy + 5, &s, BG, Some(rc)); }
     }
     // 狙われている間は、受けた場合の結果まで見せる
-    if let Some(left) = r.aimed_at() { let s = t!("  狙われている {0}秒   被弾したら転倒 {1}%  ", format!("{:.1}", left), (risk(g.ahead.p(What::Struck)).0)); cv.put(cx - sw(&s) as i32 / 2, vy + 6, &s, BG, Some(WARN)); }
-    if let Some((lv, m)) = caution(r, &g.ahead) {
-        let s = t!("  {0}  ", (i18n::say(&m)));
-        cv.put(cx - sw(&s) as i32 / 2, vy + 4, &s, BG, Some(lvc(lv)));
+    if let Some(left) = r.aimed_at() { let s = t!("  狙われている {0}秒   命中 {1}%   被弾したら転倒 {2}%  ", format!("{:.1}", left), format!("{:.0}", r.odds().unwrap_or(0.0) * 100.0), (risk(g.ahead.p(What::Struck)).0)); cv.put(cx - sw(&s) as i32 / 2, vy + 6, &s, BG, Some(WARN)); }
+    // 警告は何が起きているか、次の一手は何をするか。両方ある時は、手を次の一手に任せる
+    let next = if g.assist { coach::advice(r, &g.ahead) } else { None };
+    if let Some(c) = caution(r, &g.ahead) {
+        let mut s = format!("  {}  ", i18n::say(&c.what));
+        if let Some(h) = c.how_beside(next.as_ref().map(|q| &q.msg)) { s += &format!(" {}  ", i18n::say(h)); }
+        cv.put(cx - sw(&s) as i32 / 2, vy + 4, &s, BG, Some(lvc(c.lv)));
+    }
+    // うまくいった事を、視線の先で伝える
+    if let Some(q) = &g.rec.cheer {
+        let s = t!("   {0}   ", i18n::say(&q.msg));
+        let n = sw(&s) as i32;
+        let c = if q.lv == Lv::Good { GREEN } else { CMD };
+        cv.fill(cx - n / 2, vy + 8, n, 3, c);
+        cv.put(cx - n / 2, vy + 9, &s, BG, Some(c));
+    }
+    if let Some(q) = next {
+        // やることがある時だけ目立たせる
+        let s = if q.act.is_some() { t!(" 次の一手  {0} ", i18n::say(&q.msg)) } else { i18n::say(&q.msg) };
+        cv.put(cx - sw(&s) as i32 / 2, cy + 7, &s, if q.act.is_some() { BG } else { DIM }, q.act.is_some().then_some(CMD));
     }
     if g.rec.flash > 0.4 { for i in 0..vw { cv.put(vx + i, vy + vh - 1, "▀", CAUTION, None); } }
 }
@@ -179,7 +207,7 @@ fn recovery(cv: &mut Canvas, g: &Session, vx: i32, vy: i32, vw: i32, vh: i32) {
         let yy = y + 5 + i as i32 * 2;
         let (m, c) = if i < step { ("済", GREEN) } else if i == step { ("▶ ", CAUTION) } else { ("  ", DIM) };
         cv.put(x + 4, yy, m, c, None);
-        cv.put(x + 8, yy, &t!("{0}. {1}", (i + 1), (st[i])), if i == step { TEXT } else { c }, None);
+        cv.put(x + 9, yy, &t!("{0}. {1}", (i + 1), (st[i])), if i == step { TEXT } else { c }, None);
         cv.put(x + 46, yy, key[i], if i == step { CMD } else { DIM }, None);
         if i == 1 && r.recover == 1 { cv.bar(x + 58, yy, 18, r.recover_n as f32 / 3.0, CMD, None); }
     }
@@ -187,7 +215,7 @@ fn recovery(cv: &mut Canvas, g: &Session, vx: i32, vy: i32, vw: i32, vh: i32) {
     let (k, p) = if m.plant.press[1] > m.plant.press[0] { (1, m.plant.press[1]) } else { (0, m.plant.press[0]) };
     let c = if p < LIFT { WARN } else { GREEN };
     cv.put(x + 4, y + 13, ["作動油圧 A系", "作動油圧 B系"][k], DIM, None);
-    cv.bar(x + 19, y + 13, 24, (p / 35.0) as f32, c, Some(0.6));
+    cv.bar(x + 20, y + 13, 23, (p / 35.0) as f32, c, Some(0.6));
     cv.put(x + 46, y + 13, &t!("{0} MPa  (起立に {1} 必要)", format!("{p:.1}"), format!("{LIFT:.0}")), if p < LIFT { WARN } else { TEXT }, None);
     if p < LIFT { cv.put(x + 4, y + 14, "圧が足りない。[I] で隔離を戻すか、昇圧を待つ", CAUTION, None); }
     // 倒れた直後に、何が悪かったかを短く伝える

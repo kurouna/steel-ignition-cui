@@ -89,6 +89,16 @@ impl World {
         }
         (best.0 < 320.0).then_some(best)
     }
+    /// o から yaw ± half の扇に掛かる物だけの写し。光線ごとに全部の箱を調べないため
+    fn wedge(&self, o: P3, yaw: f32, half: f32) -> World {
+        let keep = |b: &&Block| {
+            let (x, y) = ((b.lo[0] + b.hi[0]) / 2.0 - o[0], (b.lo[1] + b.hi[1]) / 2.0 - o[1]);
+            let (r, d) = ((b.hi[0] - b.lo[0]).hypot(b.hi[1] - b.lo[1]) / 2.0, x.hypot(y));
+            let off = (x.atan2(y) - yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+            d <= r + 0.1 || d - r < 330.0 && off.abs() < half + (r / d).asin() + 0.02
+        };
+        World { blocks: self.blocks.iter().filter(keep).cloned().collect(), tags: vec![], shore_x: self.shore_x }
+    }
     pub fn visible(&self, a: P3, b: P3) -> bool {
         let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
         let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
@@ -109,6 +119,7 @@ impl Cloud {
         const CH: usize = 96;
         let cols = n / CH;
         let step = 2.0 * half / 420.0;
+        let w = &w.wedge(o, yaw, half);
         for _ in 0..cols {
             self.az += step;
             if self.az > 2.0 * half { self.az -= 2.0 * half; }
@@ -140,6 +151,16 @@ mod tests {
         let k = std::f32::consts::FRAC_1_SQRT_2;
         let (t, _, g) = w.cast([0.0, 0.0, 7.0], [0.0, k, -k]).unwrap();
         assert!(g && (t - 7.0 / k).abs() < 1e-3);
+    }
+    /// 扇の外を省いても、扇の中の光線の結果は変わらない
+    #[test]
+    fn the_wedge_changes_nothing() {
+        let (w, mut r) = (World::pier(), Rng::new(9));
+        for _ in 0..400 {
+            let (o, yaw) = ([(r.n() * 25.0) as f32, (r.u() * 420.0) as f32, 7.0], (r.u() * 12.0 - 6.0) as f32);
+            let k = w.wedge(o, yaw, 0.72);
+            for _ in 0..60 { let (a, e) = (yaw + 0.72 * (r.u() * 2.0 - 1.0) as f32, (r.u() * 0.9 - 0.5) as f32); let d = [a.sin() * e.cos(), a.cos() * e.cos(), e.sin()]; assert_eq!(w.cast(o, d), k.cast(o, d)); }
+        }
     }
     #[test]
     fn walls_block_sight() {

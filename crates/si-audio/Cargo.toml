@@ -1,0 +1,9 @@
+[package]
+name = "si-audio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "STEEL IGNITION の効果音。波形をその場で合成し、外部の音声ファイルを使わない"
+
+[dependencies]

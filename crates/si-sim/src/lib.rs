@@ -1,5 +1,6 @@
 //! シミュレーション核。同じ種と同じ入力なら同じ結果になる。
 pub mod balance;
+pub mod exact;
 pub mod foresight;
 pub mod lidar;
 pub mod plant;

@@ -22,9 +22,11 @@ pub fn shot(a: &[String]) -> Result<(), String> {
     let (w, h) = match opt(a, "--size") { Some(s) => s.split_once('x').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?))).ok_or("--size WxH")?, None => (280, 72) };
     // 記録は、場所を明示された時だけ読む。書くことはない
     let store: Box<dyn Store> = if std::env::var("STEEL_IGNITION_SAVE").is_ok() { Box::new(ReadOnly(FileStore::new(path()))) } else { Box::new(Memory::default()) };
-    let mut g = app(store, false);
+    let mut g = App::new(store, || Box::new(Inline::new(1024)));
     if let Some(l) = opt(a, "--lang") { i18n::set(i18n::find(&l)); }
     g.seed = opt(a, "--seed").and_then(|s| s.parse().ok()).unwrap_or(12345);
+    // 撮るたびに変わらないよう、日付は決めておく
+    g.day = 20_814;
     keys(&mut g, &opt(a, "--keys").unwrap_or_default().replace("\\n", "\n").replace("\\e", "\u{1b}").replace("\\t", "\t"));
     let mut cv = Canvas::new(w, h);
     ui::draw(&mut cv, &g);

@@ -1,6 +1,6 @@
 //! 先読みの依頼と答え。計算の置き場所は [`Oracle`] の向こう側にあり、進行は結果を知らない。
 use crate::{mech::*, run::*, tables::*};
-use si_sim::{balance::*, foresight::{predict, Fan, Shot, RECOIL_LEVER}, Rng};
+use si_sim::{balance::*, foresight::{predict, Fan, Shot}, Rng};
 use std::collections::VecDeque;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -47,16 +47,18 @@ pub fn ask(r: &Run, what: What, full: usize, gen: u32) -> Option<Ask> {
     let shot = |delay, impulse, spread, braced| Some(Shot { delay, impulse, count: 1, interval: 1.0, spread, braced });
     Some(match what {
         What::Keep => base,
-        What::Fire => Ask { shot: shot(0.05, r.recoil()?, 0.0, false), ..base },
+        // 本編は押した瞬間に撃つ。ここを遅らせると、歩容の位相がずれて予告が外れる
+        What::Fire => Ask { shot: shot(0.0, r.recoil()?, 0.0, false), ..base },
         What::BraceFire => Ask { shot: shot(0.5, r.recoil()?, 0.0, true), cmd: Cmd { speed: 0.0, yaw_rate: 0.0, brace: true, ..base.cmd }, ..base },
-        What::Struck => { let e = r.foe().filter(|e| e.can_fire())?; let d = sub(m.st.c, e.p); Ask { shot: shot(0.05, mul(d, e.def.hit / RECOIL_LEVER / len(d).max(1.0)), 0.7, false), ..base } }
-        What::Drop(i) => { let after = m.without(i)?; Ask { env: Env { load: after.env.load, shift: after.env.shift, ..base.env }, n: base.n.min(1024), ..base } }
+        What::Struck => { let e = r.foe().filter(|e| e.can_fire())?; let d = sub(m.st.c, e.p); Ask { shot: shot(0.05, mul(d, e.def.hit / m.env.lever() / len(d).max(1.0)), 0.7, false), ..base } }
+        // 軽くなれば、床の重量超過による足場の乱れも消える
+        What::Drop(i) => { let mut after = r.clone(); after.mech = m.without(i)?; Ask { env: env(&after), n: base.n.min(1024), ..base } }
         _ => return None,
     })
 }
 /// 装備や修理の見通し。ならしてから歩かせ、必要なら横から撃つ・撃たれる
 pub fn trial(what: What, m: &Mech, gust: f64, mu: f64, speed: f64, brace: bool, push: f64, n: usize) -> Ask {
-    let env = Env { gust, mu, load: m.env.load, shift: m.env.shift, knee: m.env.knee, ..Env::default() };
+    let env = Env { gust, mu, ..m.env };
     let cmd = Cmd { speed, yaw_rate: 0.0, brace, aim: std::f64::consts::FRAC_PI_2 };
     let mut st = State::new([0.0; 2], 0.0);
     let (ok, mut r) = (Env { knee: [1.0; 2], ..env }, Rng::new(5));
@@ -71,10 +73,13 @@ pub fn walk_with(w: &Wear, m: &Mission, row: usize, what: What, n: usize) -> Ask
     let mut k = Mech::new(*w, [0.0; 2], 0.0);
     k.plant.fuel = m.fuel;
     k.carry = true;
+    k.tune = m.tune;
     for i in 0..2 { if w.leak[i] > 0.0 { k.plant.isolated[i] = true; } }
     k.settle();
+    // 重すぎれば、床がたわんで足場が乱れる
+    k.env.rough += m.deck.map_or(0.0, |d| (k.weight() - d).max(0.0) * SAG);
     let (g, hit) = REPAIR_ROWS[row];
-    trial(what, &k, m.gust, m.mu, GEARS[g].1, false, if hit { m.foes.first().map_or(&FOES[0], |f| get(FOES, f.foe)).hit / RECOIL_LEVER } else { 0.0 }, n)
+    trial(what, &k, m.gust, m.mu, GEARS[g].1, false, if hit { m.foes.first().map_or(&FOES[0], |f| get(FOES, f.foe)).hit / k.env.lever() } else { 0.0 }, n)
 }
 
 /// 先読みの受け渡し。順番を決め、古い答えを捨てる。計算できていないものは None のまま見せる

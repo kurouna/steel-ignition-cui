@@ -1,5 +1,5 @@
 //! 利用者の設定と記録。1行1項目の文字で残し、読めない行も捨てない。
-use crate::{contract::Contract, random, run::Run, score};
+use crate::{contract::Contract, random, recorder::Recorder, run::Run, score};
 
 pub const HEAD: &str = "steel-ignition";
 /// ファイルの形式の版
@@ -22,6 +22,14 @@ pub struct Profile {
     /// 利用者が選んだ言語。空なら OS に合わせる
     pub lang: String,
     pub trained: bool,
+    /// 「次の一手」を出さない / 音を出さない
+    pub quiet: bool,
+    pub mute: bool,
+    /// 手に入れた称号
+    pub feats: Vec<String>,
+    /// 進行中の契約と、この起動中にそれを触ったか
+    pub ongoing: Option<Contract>,
+    pub held: bool,
     pub scores: Vec<Score>,
     pub runs: Vec<Best>,
     pub tours: Vec<Tour>,
@@ -53,6 +61,10 @@ impl Profile {
         match k {
             "lang" => self.lang = x.trim().into(),
             "trained" => self.trained = x.trim() == "1",
+            "quiet" => self.quiet = x.trim() == "1",
+            "mute" => self.mute = x.trim() == "1",
+            "feat" => { let s = x.trim().to_string(); if !s.is_empty() && !self.feats.contains(&s) { self.feats.push(s); } }
+            "ongoing" if same => self.ongoing = Some(Contract::parse(f[1], &f[2..])?),
             "score" if same && f.len() == 9 => {
                 let n = nums(&f[2..])?;
                 self.keep_score(Score { id: f[1].into(), points: n[0] as i32, parts: [n[1] as i32, n[2] as i32, n[3] as i32, n[4] as i32], time: n[5], clean: n[6] == 1.0 });
@@ -71,7 +83,9 @@ impl Profile {
         Some(())
     }
     pub fn text(&self) -> String {
-        let mut s = format!("{HEAD} {FORMAT}\nlang={}\ntrained={}\n", self.lang, self.trained as u8);
+        let mut s = format!("{HEAD} {FORMAT}\nlang={}\ntrained={}\nquiet={}\nmute={}\n", self.lang, self.trained as u8, self.quiet as u8, self.mute as u8);
+        for q in &self.feats { s += &format!("feat={q}\n"); }
+        if let Some(c) = &self.ongoing { s += &format!("ongoing={},{},{}\n", ver(c.def.id), c.def.id, c.text()); }
         for r in &self.scores { let p = r.parts; s += &format!("score={},{},{},{},{},{},{},{:.2},{}\n", ver(&r.id), r.id, r.points, p[0], p[1], p[2], p[3], r.time, r.clean as u8); }
         for r in &self.runs { s += &format!("run={},{},{},{:.2},{:.2},{:.2},{:.2}\n", ver(&r.id), r.id, r.clean as u8, r.time, r.splits[0], r.splits[1], r.splits[2]); }
         for r in &self.tours { s += &format!("contract={},{},{},{},{},{}\n", ver(&r.id), r.id, r.points, r.homes, r.money, r.route); }
@@ -109,6 +123,9 @@ impl Profile {
     /// 別の所で書かれた記録を合わせる。同時に2つ遊んでも、良い方が残る
     pub fn merge(&mut self, o: Profile) {
         self.trained |= o.trained;
+        for q in o.feats { if !self.feats.contains(&q) { self.feats.push(q); } }
+        // この起動で契約を触っていなければ、書かれている続きを尊重する
+        if !self.held { self.ongoing = o.ongoing; }
         for r in o.scores { self.keep_score(r); }
         for r in o.runs { self.keep_time(r); }
         for r in o.tours { if !self.tours.contains(&r) { self.keep_tour(r); } }
@@ -121,6 +138,8 @@ impl Profile {
         let s = [0, 1, 2].map(|i| r.splits[i].unwrap_or(r.clock));
         Fresh { score: self.keep_score(Score { id: id.clone(), points: score::points(r, false), parts: score::parts(r, false), time: r.clock, clean: score::clean(r) }), time: self.keep_time(Best { id, clean: score::clean(r), time: r.clock, splits: s }) }
     }
+    /// 称号を残し、新しく手に入れた物だけを返す
+    pub fn earn(&mut self, r: &Run, c: &Recorder, contract: bool) -> Vec<&'static str> { let v: Vec<_> = crate::feats::earned(r, c, contract).into_iter().filter(|q| !self.feats.iter().any(|f| f == q)).collect(); self.feats.extend(v.iter().map(|q| q.to_string())); v }
     pub fn record_tour(&mut self, c: &Contract) -> bool { self.keep_tour(Tour { id: c.def.id.into(), points: c.points(), homes: c.homes(), money: c.budget, route: c.route() }) }
 }
 /// 条件に合う行を、新しい RANDOMS 件だけ残す

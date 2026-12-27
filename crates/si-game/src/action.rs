@@ -53,6 +53,10 @@ pub enum Event {
     Stood,
     Shot { weapon: usize, shake: f64 },
     Struck,
+    /// 敵の弾が外れた
+    Missed,
+    /// 敵の部位を壊した。down なら敵が止まった
+    Broke { part: &'static str, id: usize, down: bool },
     Shock(f64),
     Split(usize),
     Over(Outcome),

@@ -1,17 +1,35 @@
 @name=English
 # English. "> " is the source text, "< " is the translation. {0} {1} are values. Keep it as short as the source.
 
+> 音 OFF
+< Sound OFF
+
+> 音 ON
+< Sound ON
+
+> 次の一手 OFF
+< Next move OFF
+
+> 次の一手 ON
+< Next move ON
+
+> 目標 {0}点  TIME {1}
+< To beat: {0} pts  TIME {1}
+
+> 前回の出撃は中断。出撃前から続ける(契約の得点 -{0})
+< Last sortie was cut short. Resuming before departure (contract score -{0})
+
 > 修理予算が足りない
 < Not enough repair budget
-
-> コピーを端末に頼んだ。貼れない時は、端末の設定で OSC 52 を許可する
-< Asked the terminal to copy. If you cannot paste, allow OSC 52 in its settings
 
 > 結果カードをコピーした。SNSやチャットに貼れます
 < Result card copied. Paste it anywhere
 
 > コピーできなかった
 < Copy failed
+
+> リプレイの符号をコピーした。タイトルの「リプレイを見る」に貼ると再生される
+< Replay code copied. Paste it into "Watch a replay" on the title screen
 
 > 命令中の減速 {0}
 < Slow time while typing: {0}
@@ -21,6 +39,9 @@
 
 > なし
 < None
+
+> コピーを端末に頼んだ。貼れない時は、端末の設定で OSC 52 を許可する
+< Asked the terminal to copy. If you cannot paste, allow OSC 52 in its settings
 
 > 使い方の例: {0}
 < Example: {0}
@@ -85,14 +106,17 @@
 > 計器の切替(小さい画面)
 < Switch panels (small screens)
 
+> 次の一手 / 音 を出す・消す
+< Next move / sound on or off
+
 > 命令を打つ。打つ間は時間が遅くなる
 < Type a command. Time slows
 
 > 端末の計測値
 < Terminal stats
 
-> 停止。やり直し・タイトル・終了
-< Pause. Retry, title, quit
+> 停止。やり直し・設定・タイトル・終了
+< Pause. Retry, setup, title, quit
 
 > 武器格納 → 腕 → 脚 → 起立
 < Stow weapon → arm → leg → stand
@@ -100,14 +124,20 @@
 > 転倒の原因を見る
 < See why you fell
 
-> STEEL IGNITION / {0} {1}\n{2}  評価 {3}  {4}点\n{5}\n
-< STEEL IGNITION / {0} {1}\n{2}  Rank {3}  {4} pts\n{5}\n
+> {0}  評価 {1}  {2}点
+< {0}  Rank {1}  {2} pts
 
 > 帰還
 < Return
 
 > 未帰還
 < Not returned
+
+> 任務の途中
+< Still under way
+
+> 今日の任務
+< Daily mission
 
 > 完全帰還
 < Clean return
@@ -250,6 +280,12 @@
 > 起動手順
 < Startup sequence
 
+> [Q] 短縮起動
+< [Q] Quick start
+
+> 期限 +{0}秒。油が冷たく、しばらく脚の力が7割
+< +{0}s on the clock. Cold oil, legs at 70% for a while
+
 >  Enter  {0} を実行 
 <  Enter  {0} 
 
@@ -310,8 +346,47 @@
 > この機体に窓は無い。あなたの端末が、機体の表示装置そのものです。
 < This machine has no windows. Your terminal is its display.
 
-> Enter 次の手順   A 自動   H 操作一覧   Esc 停止
-< Enter next step   A auto   H controls   Esc pause
+> Enter 次の手順   A 自動   Q 短縮起動   H 操作一覧   Esc 停止
+< Enter Next step   A Auto   Q Quick start   H Controls   Esc Pause
+
+> やること
+< Your job
+
+> 危ないこと
+< Dangers
+
+> 打つ手
+< What to do
+
+> 特に無い
+< None to speak of
+
+> 最初の一手
+< First move
+
+> 未帰還になるのは、期限を{0}秒過ぎた時、起き上がれなくなった時、電力が尽きた時だけ。
+< You are lost only if you run {0}s past the deadline, cannot get up, or run out of power.
+
+>  [Enter] 出発 
+<  [Enter] Go 
+
+> [H] 操作一覧   [M] 音   [Esc] 停止
+< [H] Controls   [M] Sound   [Esc] Pause
+
+> RETURN  帰還
+< RETURN
+
+> LOST  未帰還
+< LOST  Not returned
+
+>   自分の脚で、帰り着いた  
+<   YOU WALKED HER HOME  
+
+> TIME {0}   残り {1}秒   転倒 {2}回
+< TIME {0}   {1}s left   Falls {2}
+
+> 自己最高を更新
+< New high score
 
 > 右
 < right
@@ -322,11 +397,62 @@
 > [:] で命令入力。例: iso b / rad open / stance brace
 < [:] to type a command, e.g. iso b / rad open / stance brace
 
+> 再生中  x{0}   名乗っている結果 {1}点  TIME {2}
+< PLAYING  x{0}   claimed result {1} pts  TIME {2}
+
+> ←→ 再生の速さ   P 計器   G 点の描き方   H 操作一覧   M 音   Esc 停止
+< ←→ Speed   P Gauges   G Dot style   H Help   M Sound   Esc Pause
+
 > F 武器格納   J {0}腕を接地(3回)   K {1}脚を引き寄せる   Space 起立   I 隔離   : 命令   F5 転倒の原因   Esc 停止
 < F stow weapon   J plant {0} arm (x3)   K pull in {1} leg   Space stand   I isolate   : command   F5 why you fell   Esc pause
 
-> W/S 速度段  A/D 方位  X 停止  B 踏ん張り  T 敵へ向く  Space 発射  1-3 武装  F 強測距  J 投棄  L 灯火  I 隔離  R 放熱器  O 脚へ電力  V センサ  P 計器  H 操作一覧
-< W/S Gear  A/D Turn  X Stop  B Brace  T Face enemy  Space Fire  1-3 Weapon  F Hard scan  J Jettison  L Lights  I Isolate  R Radiator  O Leg power  V Sensor  P Panel  H Help
+> [P] 計器 {0}/3
+< [P] Gauges {0}/3
+
+> W/S 速度段
+< W/S Gear
+
+> A/D 方位
+< A/D Heading
+
+> X 停止
+< X Stop
+
+> B 踏ん張り
+< B Brace
+
+> Space 発射
+< Space Fire
+
+> 1-3 武装
+< 1-3 Weapon
+
+> J 投棄
+< J Dump
+
+> T 敵へ向く
+< T Face foe
+
+> F 強測距
+< F Ping
+
+> L 灯火
+< L Lights
+
+> I 隔離
+< I Isolate
+
+> R 放熱器
+< R Radiator
+
+> O 脚へ電力
+< O Leg power
+
+> V センサ
+< V Sensor
+
+> H 操作一覧
+< H Controls
 
 > 命令   時間 x0.25
 < COMMAND   time x0.25
@@ -415,8 +541,8 @@
 > 先読みを見て、急ぐか、止まるか、撃つかを決める
 < Read the foresight, then decide: hurry, stop, or fire
 
-> [Enter] タイトルへ
-< [Enter] To title
+> [Enter] はじめての帰路へ
+< [Enter] To your first walk home
 
 > 撃破は目的ではない。壊れても、自分の脚で帰れば成功
 < Kills are not the goal. Damaged or not, walking home is success
@@ -432,6 +558,9 @@
 
 > 期限
 < Limit
+
+> 期限なし。何度でも
+< No deadline here
 
 > 残り{0}m  要{1}m/s
 < {0}m left  need {1}m/s
@@ -477,6 +606,21 @@
 
 > 敵の砲
 < En. gun
+
+> 起点から
+< From start
+
+> 東{0}m
+< E {0}m
+
+> 西{0}m
+< W {0}m
+
+> 北{0}m
+< N {0}m
+
+> 南{0}m
+< S {0}m
 
 > 収支
 < Balance
@@ -544,8 +688,8 @@
 > 荒さ {0}%
 < Rough {0}%
 
-> {0}秒/歩  線の後は着地点を変更不可
-< {0}s/step  Fixed after the line
+> {0}秒/歩  線の後は着地点が固定
+< {0}s/step  foothold locks at line
 
 > LEG LOAD  脚の負荷
 < LEG LOAD
@@ -776,10 +920,10 @@
 < Range {0} m
 
 > 散布 {0} m 1σ
-< Spread {0} m 1σ
+< Spread {0}m 1σ
 
 > 弾着 {0} 秒後
-< Impact in {0} s
+< Impact {0} s
 
 > [Tab] 部位  歩くと揺れる。山を待って撃つ
 < [Tab] Part  It sways: fire at the peak
@@ -875,7 +1019,7 @@
 < shut
 
 > 冷却100% 敵に見つかりやすい
-< Cooling 100%, easy to spot
+< Cool 100%, easy to spot
 
 > 冷却45% 敵に見つかりにくい
 < Cooling 45%, hard to spot
@@ -921,6 +1065,9 @@
 
 > 巡航の消費電力
 < Cruise power use
+
+> 歩行調整
+< Gait tuning
 
 > 重いほど止まりにくく、膝への負担も増える。燃料は歩くと減る。
 < Heavier is harder to stop and wears the knees. Fuel burns off as you walk.
@@ -1042,17 +1189,62 @@
 > 救難信号を出す(未帰還になる)
 < Call for rescue (counts as not returned)
 
-> 契約を破棄してタイトルへ
-< Abandon the contract, to title
+> 設定
+< Setup
+
+> 出撃を中断してタイトルへ(契約の得点 -500)
+< Break off to title (contract score -500)
 
 > タイトルへ
 < To title
+
+> 出撃を中断して終了(契約の得点 -500)
+< Break off and quit (contract score -500)
 
 > 終了
 < Quit
 
 > PAUSE  停止中
 < PAUSE
+
+> 言語
+< Language
+
+> 表示の言語
+< Display language
+
+> 音
+< Sound
+
+> 効果音。操縦中も [M] で切り替えられる
+< Sound effects. [M] also works in the cockpit
+
+> 次の一手
+< Next move
+
+> いま押すとよいキーを照準の下に出す。危ない時は時間も遅くなる
+< Shows the key to press now; time slows in a crisis
+
+> SETUP  設定
+< SETUP
+
+> [↑][↓] 選ぶ   [←][→] 変える   [Esc] 戻る
+< [↑][↓] Select   [←][→] Change   [Esc] Back
+
+> REPLAY  符号を貼る
+< REPLAY  Paste a code
+
+> Ctrl+V か右クリックで貼り付ける。前後に文章が付いたままでよい。
+< Paste with Ctrl+V or right-click. Extra text around the code is fine.
+
+> {0}字
+< {0} chars
+
+> 見るだけなので、自分の記録は変わらない。
+< Watching never changes your own records.
+
+> [Enter] 再生   [Esc] 戻る
+< [Enter] Play   [Esc] Back
 
 > KRG-7 篝  {0}t   {1} {2}   {3}{4}
 < KRG-7 KAGARI  {0}t   {1} {2}   {3}{4}
@@ -1123,9 +1315,6 @@
 > {0}秒
 < {0}s
 
-> RETURN  帰還
-< RETURN
-
 > CAUSE  何が起きたか
 < CAUSE  What happened
 
@@ -1192,11 +1381,20 @@
 > LEDGER  収支
 < LEDGER
 
+> LEDGER  帰還した場合の見込み
+< LEDGER  If you get home
+
 > 差引
 < Net
 
 > 時間は止まっている。Esc か Enter で操縦へ戻る
 < Time is stopped. Esc or Enter returns to the cockpit
+
+> Enter タイトルへ   R もう一度   Y 結果カードをコピー   C リプレイの符号をコピー   P 収支/スコア
+< Enter Title   R Retry   Y Copy result card   C Copy replay code   P Ledger/score
+
+> Enter タイトルへ   R もう一度再生   T 同じ条件で挑戦   C 符号をコピー   P 収支/スコア
+< Enter Title   R Watch again   T Fly it yourself   C Copy code   P Ledger/score
 
 > Enter タイトルへ   R もう一度   Y 結果カードをコピー   P 収支/スコア
 < Enter title   R again   Y copy result card   P ledger/score
@@ -1228,14 +1426,23 @@
 > 危険の推移
 < Risk over time
 
-> 自己最高を更新
-< New high score
-
 > 自己最高 {0}点
 < High score {0}
 
+> 符号の結果と一致
+< Matches the code
+
+> 符号の結果と違う
+< Differs from the code
+
 >  [Y] 結果カードをコピー 
 <  [Y] Copy result card 
+
+>  [R] もう一度 
+<  [R] Try again 
+
+> ◆ 称号「{0}」
+< ◆ Title: {0}
 
 > 脚
 < Leg
@@ -1270,11 +1477,26 @@
 > 直さない損傷は、次の任務へ持ち越す。
 < Damage left unrepaired carries over.
 
+> [T] 歩行調整
+< [T] Gait tuning
+
 > NEXT  次の任務
 < NEXT  Next mission
 
-> 期限 {0}  突風 {1}  敵 {2}
-< Limit {0}  Gust {1}  Foes {2}
+> 期限 {0} (平均 {1} m/s)  突風 {2}  敵 {3}
+< Limit {0} (avg {1} m/s)  Gust {2}  Foes {3}
+
+> 転倒率
+< Fall risk
+
+> 巡航
+< Cruise
+
+> 速歩
+< Trot
+
+> 速歩で被弾
+< Trot, hit
 
 > [←][→] 行き先を変える
 < [←][→] change destination
@@ -1285,8 +1507,11 @@
 > FORESIGHT  容器を抱えた時の転倒率
 < FORESIGHT  Fall risk with cargo
 
-> 修理前
-< before
+> 何もしない
+< As is
+
+> この整備
+< This setup
 
 >  で被弾
 < , when hit
@@ -1294,8 +1519,41 @@
 > 漏れた系統は、隔離した力(85%)で計算
 < Leaking side assumed isolated (85%)
 
-> ↑↓ 選ぶ   Space 直す/やめる   ←→ 行き先   Enter 出撃   H 操作一覧   Esc 停止
-< ↑↓ select   Space repair/undo   ←→ destination   Enter sortie   H controls   Esc pause
+> ↑↓ 選ぶ   Space 直す/やめる   T 歩行調整   ←→ 行き先   Enter 出撃   H 操作一覧   Esc 停止
+< ↑↓ Select   Space Repair/undo   T Gait tuning   ←→ Destination   Enter Depart   H Help   Esc Pause
+
+> ↑↓ 選ぶ   Space 直す/やめる   T 歩行調整   ←→ 行き先   Enter 出撃   N 最初からやり直す   H 操作一覧   Esc 停止
+< ↑↓ Select   Space Repair/undo   T Gait tuning   ←→ Destination   Enter Depart   N Start over   H Help   Esc Pause
+
+> CONTRACT  破棄
+< CONTRACT  Abandon
+
+> ここまでの得点と修理予算を捨てて、1本目から始める。
+< Throw away the score and budget so far and start at leg 1.
+
+> [Enter] 破棄して最初から   他のキーで戻る
+< [Enter] Abandon and restart   any other key: back
+
+> PROGRESS  契約の現在地
+< PROGRESS  Where the contract stands
+
+> {0}本目
+< Leg {0}
+
+> いまの得点 {0}。{1} まで あと {2}点
+< Score now {0}. {2} more for {1}
+
+> 出撃の中断 {0}回 -{1}点
+< Broken off {0}x  -{1}
+
+> 修理予算の推移
+< Repair budget over time
+
+> 始め
+< Start
+
+> {0}本目の後
+< After leg {0}
 
 > 欠落 {0}%
 < gaps {0}%
@@ -1366,8 +1624,26 @@
 > 約3分で、歩く・撃つ・起きるを覚える
 < About 3 min: walk, shoot, get back up
 
+> フリーライド
+< Free Ride
+
+> ◀ {0} ▶  敵も期限も無い練習
+< ◀ {0} ▶  No foes, no clock
+
+> 傷んだ機体と容器
+< Damaged, with cargo
+
+> 新品の機体
+< Factory fresh
+
+> 音 {0}   次の一手 {1}
+< Sound {0}   Next move {1}
+
 > 契約 {0}
 < Contract: {0}
+
+> 契約の結果を見る
+< See how the contract ended
 
 > 続きから。{0}本目 / 全{1}本
 < Continue: trip {0} of {1}
@@ -1390,6 +1666,15 @@
 > ◀ #{0} ▶  番号ごとに条件が変わる
 < ◀ #{0} ▶  each number is different
 
+> {0} #{1}  世界中で同じ1本
+< {0} #{1}  Same run worldwide
+
+> リプレイを見る
+< Watch a replay
+
+> もらった符号を貼ると、同じ1本が再生される
+< Paste a shared code to watch that exact run
+
 > 転倒の例を見る
 < Watch a fall
 
@@ -1411,23 +1696,35 @@
 > 任務
 < Mission
 
+> 称号
+< Titles
+
 > 目安 {0}  -:--.--  
 < par {0}  -:--.--  
 
 > 修理予算 {0} で始める。期限内に帰るたびに +{1}、未帰還は回収費 -{2}
 < Repair budget starts at {0}. +{1} per on-time return, -{2} if lost
 
-> まず訓練(約3分)。帰還すると、ここに記録が残る
-< Start with training (3 min). Records appear here
+> 進行中   {0}契約の得点 {1}   修理予算 {2}   膝 左{3}% 右{4}%
+< In progress   {0}Score {1}   Budget {2}   Knees L {3}% R {4}%
 
-> 右端の数字が自己最高。◆ は荷物あり・転倒なし・投棄なし
-< Right column: your best. ◆ = cargo kept, no falls, nothing dropped
+> [↑][↓] 選ぶ   [Enter] 決定   [H] 操作一覧   [M] 音   [Esc] 停止
+< [↑][↓] Select   [Enter] OK   [H] Controls   [M] Sound   [Esc] Pause
 
-> [↑][↓] 選ぶ   [Enter] 決定   [H] 操作一覧   [Esc] 停止
-< [↑][↓] Select   [Enter] Start   [H] Controls   [Esc] Pause
+> 称号。帰り方しだいで手に入る
+< Titles. How you get home decides which you earn
 
-> [←][→] 番号を変える   [R] 引き直す   最初の番号は日替わりで、全員同じ
-< [←][→] Change number   [R] Reroll   Today's number is the same for all
+> まず訓練(約3分)。帰還すると、記録と称号が残る
+< Start with training (3 min). Getting home earns records and titles
+
+> 次は「{0}」: {1}
+< Next: {0} - {1}
+
+> [←][→] 番号を変える   [R] 引き直す   番号を伝えれば、相手も同じ任務になる
+< [←][→] Change number   [R] Reroll   Share the number and others get the same mission
+
+> 日付は協定世界時で変わる。何度でも挑める。終わった後の [C] で、操作ごと共有できる
+< Changes at 00:00 UTC. Try as often as you like. Press [C] afterwards to share the run
 
 > 期限 {0}   距離 {1}m   敵 {2}   突風 {3}m/s²   発煙弾 {4}
 < Limit {0}   Distance {1}m   Enemies {2}   Gusts {3}m/s²   Smoke {4}
@@ -1453,6 +1750,12 @@
 > ┴ 脚
 < ┴ Legs
 
+> ▣ 艀 {0}m
+< ▣ Barge {0}m
+
+> ■ 容器 {0}m
+< ■ Cargo {0}m
+
 > 歩行障害
 < Lame
 
@@ -1474,8 +1777,11 @@
 >  今撃つと転倒 {0}% 
 <  Fire now: fall {0}% 
 
->   狙われている {0}秒   被弾したら転倒 {1}%  
-<   Being aimed at {0}s   If hit, fall {1}%  
+>   狙われている {0}秒   命中 {1}%   被弾したら転倒 {2}%  
+<   AIMED AT {0}s   hit {1}%   fall if hit {2}%  
+
+>  次の一手  {0} 
+<  NEXT  {0} 
 
 > RECOVERY  起立手順
 < RECOVERY  Steps
@@ -1522,6 +1828,168 @@
 > [F5] 原因と、別の操作をした場合の計算結果を見る
 < [F5] See the cause, and what other moves would have done
 
+> {0}m 先の容器まで歩き、止まって [K] で抱える
+< Walk {0}m to the cargo, stop, and grab it with [K]
+
+> 艀まで {0}m 歩いて帰る。着いたら [X] で止まり、[K] で膝をつけば成功
+< Walk {0}m home to the barge. Stop with [X], kneel with [K], and you made it
+
+> 敵は倒さなくてよい。倒れても、起き上がればまだ帰れる
+< You need not destroy the enemy. If you fall, get up: you can still make it
+
+> 床は {0}t まで。いまは {1}t
+< The deck holds {0}t. You weigh {1}t
+
+> [J] で何かを捨てる
+< Dump something with [J]
+
+> 約{0}秒後から敵に狙われる
+< The enemy takes aim after about {0}s
+
+> [T] [B] [Space] で主砲基部を撃つ
+< [T] [B] [Space]: shoot its gun mount
+
+> [L] [R] で隠れるか、[3] [Space] で煙
+< Hide with [L] [R], or smoke with [3] [Space]
+
+> [3] [Space] で煙を張る
+< Lay smoke with [3] [Space]
+
+> A系の油が 約{0}秒で空になる
+< System A runs dry in about {0}s
+
+> B系の油が 約{0}秒で空になる
+< System B runs dry in about {0}s
+
+> [I] で隔離する
+< Isolate it with [I]
+
+> 左膝の力は {0}%。「{1}」から上は倒れやすい
+< Left knee at {0}%. {1} and above risks a fall
+
+> 右膝の力は {0}%。「{1}」から上は倒れやすい
+< Right knee at {0}%. {1} and above risks a fall
+
+> 赤い警告が出たら [S]
+< Press [S] when it turns red
+
+> 油が冷えていて、脚の力が7割しか出ない
+< Cold oil: the legs give only 70%
+
+> 暖まるまでは「微速」で歩く
+< Walk at Slow until it warms
+
+> 霧で測距が欠け、足元も狙いも粗い
+< Fog eats the ranging; footing and aim get rough
+
+> ゆっくり歩く
+< Walk slowly
+
+> このまま歩き出す。先読みに余裕があれば [W] で上げる
+< Start at this pace. If FORESIGHT stays green, go up with [W]
+
+> このまま歩けば間に合う。まず FORESIGHT の「このまま」を見る
+< This pace is enough. First, watch "As is" in FORESIGHT
+
+> [W] を {0}回押して「{1}」にする
+< Press [W] {0}x to reach {1}
+
+> [K] 容器を抱える
+< [K] Grab the cargo
+
+> [K] 膝をついて帰還
+< [K] Kneel: you are home
+
+> [X] 止まる
+< [X] Stop
+
+> 構えを保つ
+< Hold the brace
+
+> [S] 減速する
+< [S] Slow down
+
+> [B] 踏ん張る
+< [B] Brace
+
+> [1] 主砲に持ち替える
+< [1] Switch to the main gun
+
+> [T] 敵へ向く
+< [T] Face the enemy
+
+> [B] 踏ん張って、主砲で撃つ
+< [B] Brace, then fire the main gun
+
+> 構えたまま、装填を待つ
+< Stay braced while it reloads
+
+> [Space] 撃つ。命中 {0}%
+< [Space] Fire. Hit chance {0}%
+
+> 構えたまま、狙いが定まるのを待つ
+< Stay braced until the aim settles
+
+> [L] 灯火を消して隠れる
+< [L] Lights off to hide
+
+> [R] 放熱器を閉じて隠れる
+< [R] Close the radiator to hide
+
+> [Space] 煙を張る
+< [Space] Lay smoke
+
+> [3] → [Space] 煙を張る
+< [3] → [Space] Lay smoke
+
+> [J] → [{0}] {1}を捨てる
+< [J] → [{0}] Dump: {1}
+
+> [S] 減速してから、[I] で漏れを止める
+< [S] Slow down, then [I] to stop the leak
+
+> [I] A系の漏れを止める(左脚の力85%)
+< [I] Stop the leak in system A (L leg 85%)
+
+> [I] B系の漏れを止める(右脚の力85%)
+< [I] Stop the leak in system B (R leg 85%)
+
+> 艀
+< barge
+
+> 容器
+< Core
+
+> [D] {0}は右 {1}°
+< [D] The {0} is {1}° right
+
+> [A] {0}は左 {1}°
+< [A] The {0} is {1}° left
+
+> [W] 歩き出す
+< [W] Start walking
+
+> まもなく容器。[S] 減速
+< Cargo ahead. [S] Slow down
+
+> [W] 「{0}」へ。このままでは遅れる
+< [W] Up to {0}, or you will be late
+
+> このまま歩く。{0}まで あと {1}m
+< Keep walking. {1}m to the {0}
+
+> 次は: 平均 {0}m/s 要る。早めに「{1}」まで上げる
+< Next time: you need {0}m/s on average. Go to {1} early
+
+> 次は: 灯火 [L] と放熱器 [R] を切り、燃料を捨てない
+< Next time: cut lights [L] and radiator [R], and keep your fuel
+
+> 次は: 1回倒れたら姿勢計が減る。先読みが赤くなる前に [S]
+< Next time: each fall costs a gyro. Press [S] before the forecast turns red
+
+> 次は: 先読みが赤くなったら、すぐ [S] か [B]
+< Next time: when the forecast turns red, press [S] or [B] at once
+
 > いまは直せない
 < Cannot repair now
 
@@ -1533,6 +2001,63 @@
 
 > 同じ場所を二重に直せない
 < Already repairing that
+
+> 荷物あり・転倒なし・投棄なしで帰る
+< Get home with the cargo, no falls, nothing dumped
+
+> 無傷
+< Untouched
+
+> 敵のいる帰路を、1発も受けずに帰る
+< Get past the enemy without taking a hit
+
+> 影
+< Shadow
+
+> 敵に一度も狙われずに帰る
+< Get home without ever being aimed at
+
+> 沈黙
+< Silence
+
+> 敵がいても、1発も撃たずに帰る
+< Get past the enemy without firing a shot
+
+> 砲封じ
+< Gun-breaker
+
+> 敵の主砲を壊して帰る
+< Destroy an enemy main gun and get home
+
+> 紙一重
+< Hair's breadth
+
+> 転倒率80%から、倒れずに立て直して帰る
+< Recover from an 80% fall forecast without going down
+
+> 七転び八起き
+< Phoenix
+
+> 2回倒れても、起き上がって帰る
+< Fall twice, get up, and get home
+
+> 潮際
+< Last tide
+
+> 期限の残り5秒以内に帰る
+< Get home with 5 seconds or less to spare
+
+> 身ひとつ
+< Bare hands
+
+> 武器を全部捨て、容器を持って帰る
+< Dump every weapon and bring the cargo home
+
+> 達人
+< Ace
+
+> 評価S で帰る
+< Get home with an S rank
 
 > 実際の操作を続ける
 < As actually played
@@ -1567,17 +2092,65 @@
 > 好判断 {0}  {1} {2}→{3}%
 < Good call: {0}  {1} {2}→{3}%
 
+> 好判断   {0} {1}→{2}%
+< GOOD CALL   {0} {1}→{2}%
+
 > 敵の捕捉
 < Enemy lock
 
-> 転倒率
-< Fall risk
+> 至近弾   外れた
+< NEAR MISS
 
-> 転倒 DOWN   起立手順を実行
-< DOWN   Run the recovery steps
+> T{0} 撃破
+< T{0} DOWN
 
-> このままでは転倒 {0}%   減速 [S] / 踏ん張り [B]
-< Falling at this rate {0}%   Slow [S] / Brace [B]
+> {0} 破壊
+< {0} DESTROYED
+
+> 道のりの 1/4
+< A QUARTER OF THE WAY
+
+> 半分まで来た
+< HALFWAY HOME
+
+> 残り 1/4
+< LAST QUARTER
+
+> 転倒 DOWN
+< DOWN
+
+> 起立手順を実行
+< Run the recovery steps
+
+> 容器が落ちている
+< Core on the ground
+
+> 止まって [K] で抱える
+< Stop and [K] to pick up
+
+> 艀に着いた
+< At the barge
+
+> [K] 膝をつき、主機を止める
+< [K] Kneel and shut down
+
+> [X] 停止
+< [X] Stop
+
+> 容器がある
+< Core here
+
+> [K] 抱える
+< [K] Pick up
+
+> このままでは転倒 {0}%
+< Fall risk {0}% as is
+
+> 踏ん張り [B]
+< Brace [B]
+
+> 減速 [S] / 踏ん張り [B]
+< Slow [S] / Brace [B]
 
 > 燃料切れ  蓄電で残り{0}秒
 < Out of fuel  {0}s on battery
@@ -1585,41 +2158,56 @@
 > 期限切れ   離岸まで {0}秒
 < Past the deadline   Barge leaves in {0}s
 
-> 床の限界 {0}t を超過 {1}t   [J] 投棄
-< Over floor limit {0}t: {1}t   [J] Jettison
+> 床の限界 {0}t を超過 {1}t
+< Over floor limit {0}t: {1}t
 
-> 蓄電 残少   bus d off
-< Battery low   bus d off
+> [J] 投棄
+< [J] Jettison
 
-> 容器が落ちている   止まって [K] で抱える
-< Core on the ground   Stop and [K] to pick up
+> 蓄電 残少
+< Battery low
 
-> 艀に着いた   [K] 膝をつき、主機を止める
-< At the barge   [K] Kneel and shut down
+> 構えと射線がずれている
+< Stance is off the firing line
 
-> 艀に着いた   [X] 停止
-< At the barge   [X] Stop
+> [B] を2回で踏み直し
+< [B] twice to reset
 
-> 容器がある   [K] 抱える
-< Core here   [K] Pick up
+> B系を隔離中。止めずに急ぐ
+< B is isolated. Keep moving
 
-> 容器がある   [X] 停止
-< Core here   [X] Stop
+> A系を隔離中。止めずに急ぐ
+< A is isolated. Keep moving
 
-> 構えと射線がずれている   [B] を2回で踏み直し
-< Stance is off the firing line   [B] twice to reset
+> [I] 隔離(左脚の力85%)
+< [I] Isolate (L leg 85%)
 
-> 油圧A系 漏れ 空まで{0}秒   [I] 隔離(左脚の力85%)
-< Sys A leak, empty in {0}s   [I] Isolate (L leg 85%)
+> [I] 隔離(右脚の力85%)
+< [I] Isolate (R leg 85%)
 
-> 油圧B系 漏れ 空まで{0}秒   [I] 隔離(右脚の力85%)
-< Sys B leak, empty in {0}s   [I] Isolate (R leg 85%)
+> 油圧A系 漏れ 空まで{0}秒
+< Sys A leak, empty in {0}s
 
-> 膝 過熱   減速 [S]
-< Knee overheating   Slow [S]
+> 油圧B系 漏れ 空まで{0}秒
+< Sys B leak, empty in {0}s
+
+> 膝 過熱
+< Knee overheating
+
+> 減速 [S]
+< Slow [S]
 
 > 姿勢余裕 低下  転倒 {0}%
 < Balance margin low  Fall {0}%
+
+> リプレイの符号が見つからない
+< No replay code found
+
+> 符号が途中で切れているか、書き換わっている
+< The code is cut short or altered
+
+> 別の版のゲームの符号。この版では再生できない
+< This code is from another version of the game
 
 > 起き上がれない。姿勢計か油圧が残っていない
 < Cannot stand. No gyro or no pressure left
@@ -1858,6 +2446,9 @@
 > {0} 発射
 < {0} fired
 
+> 反動で脚の逃し弁が開いた。[B] で踏ん張れば開かない
+< Recoil blew the leg relief valves. Brace [B] first
+
 > 外れ
 < Miss
 
@@ -1877,13 +2468,16 @@
 < T{0} disabled
 
 > 転倒。支えられる足場がない
-< Down. No foothold could support you
+< Down. No foothold could hold you
 
 > 姿勢計 破損 残り{0}基
 < Gyro broken, {0} left
 
 > 艀に着いた。止まって膝をつけ
 < At the barge. Stop and kneel
+
+> 岸の端。この先は海で、歩けない
+< Quay edge. Open sea ahead, no footing
 
 > 障害物に接触。離れる向きへ動かす
 < Touching an obstacle. Move away
@@ -1957,12 +2551,6 @@
 > 微速
 < Slow
 
-> 巡航
-< Cruise
-
-> 速歩
-< Trot
-
 > 強行
 < Rush
 
@@ -1987,7 +2575,7 @@
 > 30mm機関砲
 < 30mm MG
 
-> 敵の照準を乱す
+> 照準を乱す
 < spoils aim
 
 > 30mm弾
@@ -2011,11 +2599,32 @@
 > 約80秒ぶんだけ残す
 < Keeps about 80s
 
-> 容器
-< Core
-
 > 回収報酬を失う
 < Lose the fee
+
+> 標準
+< Standard
+
+> 出荷時の設定
+< Factory setting
+
+> 機敏
+< Quick
+
+> 弁を速く動かす。踏み直しが間に合うが、少し熱くなる
+< Fast valves. Recovery steps land in time, but it runs a little hotter
+
+> 温存
+< Cool
+
+> 弁を穏やかに動かす。膝が冷えるが、踏み直しが遅れる
+< Gentle valves. Cooler knees, but recovery steps come late
+
+> 均し
+< Even
+
+> 強い脚の余力を弱い脚へ回す。左右の差が大きいほど得で、差が無ければ熱いだけ
+< The strong leg helps the weak one. Pays off when they differ; otherwise just hotter
 
 > 右腕 主砲
 < R arm gun
@@ -2152,6 +2761,30 @@
 > 車止め
 < Barrier
 
+> 岸壁クレーン
+< Quay crane
+
+> コンテナ4段
+< 4-high boxes
+
+> 停泊船
+< Moored ship
+
+> コンテナ置き場
+< Container yard
+
+> 燃料タンク
+< Fuel tanks
+
+> 廃墟
+< Ruins
+
+> 鉄塔
+< Pylon
+
+> 庁舎
+< Port office
+
 > 潮が早い。急ぎたいが、膝がもたない
 < The tide is fast. The knee won't take a rush
 
@@ -2159,13 +2792,19 @@
 < There is time. But if seen, you will be shot
 
 > 床は23tまで。敵はいない。重さと風が敵だ
-< The deck holds 23t. No enemies but weight and wind
+< The deck holds 23t. Weight and wind are the foe
 
 > 封鎖線の突破
 < Break the Blockade
 
 > 番犬が道を塞ぐ。見通しがよく、隠れきれない
-< A Watchdog blocks the way. Too open to stay hidden
+< A Watchdog blocks the way. Nowhere to hide
+
+> はじめての帰路
+< First Walk Home
+
+> 急がなくていい。艀まで歩き、膝をつけば成功
+< No need to rush. Walk to the barge and kneel
 
 > 灰浜第三埠頭 全行程
 < Haihama Pier 3, full run
@@ -2175,6 +2814,9 @@
 
 > 敵は撃ってこない。落ち着いてやれ
 < The enemy will not fire. Take your time
+
+> 敵も期限も無い。好きなだけ歩き、撃ち、倒れていい
+< No foes, no clock. Walk, shoot and fall all you like
 
 > 灰浜の三本
 < Haihama Three

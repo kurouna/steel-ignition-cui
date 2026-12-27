@@ -28,7 +28,8 @@ impl Training {
             0 => r.gear >= 3 && v > 2.2,
             1 => v < 0.35 && r.mech.st.mode != Mode::Walk && r.mech.st.steps > 0,
             2 => { self.seen |= risk.is_some_and(|p| p > 0.5); self.seen && risk.is_some_and(|p| p < 0.05) && r.gear <= 3 }
-            3 => r.used[0] + r.used[1] > self.shots,
+            // 踏ん張って撃つまで繰り返す
+            3 => { let n = r.used[0] + r.used[1]; let ok = n > self.shots && r.mech.st.mode == Mode::Brace && r.mech.st.stall == 0.0; self.shots = n; ok }
             4 => !r.mech.plant.lights,
             5 => r.falls > self.falls && !r.down(),
             _ => false,

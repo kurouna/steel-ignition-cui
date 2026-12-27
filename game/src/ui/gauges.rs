@@ -10,14 +10,15 @@ pub type Gauge = fn(&mut Canvas, &Session, i32, i32, i32, i32);
 /// 急ぐ理由と、いまの損得。判断を変える残り時間だけを載せる
 pub fn mission(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
     let (r, m) = (&g.run, &g.run.mech);
-    cv.panel(x, y, w, h, "MISSION  時間と収支", if r.left < 20.0 { WARN } else if r.left < 60.0 { CAUTION } else { GREEN });
+    cv.panel(x, y, w, h, "MISSION  時間と収支", if r.calm { GREEN } else if r.left < 20.0 { WARN } else if r.left < 60.0 { CAUTION } else { GREEN });
     let row = |cv: &mut Canvas, i: i32, n: &str, v: &str, s: &str, c: Rgb| { cv.put(x + 2, y + i, n, DIM, None); right(cv, x + 17, y + i, v, c); cv.put(x + 19, y + i, s, c, None); };
     let to = r.goal().1;
     // 容器を取りに行く間は、帰り道の分も足す
     let all = if r.fetched { to } else { to + r.m.dist };
     // 期限に間に合う速さを、いつも横に出す
     let need = (all - PORT).max(0.0) / r.left.max(0.1);
-    if r.left > 0.0 { row(cv, 1, "期限", &clock(r.left), &t!("残り{0}m  要{1}m/s", format!("{:.0}", to), format!("{:.1}", need)), if need > 3.2 { WARN } else if need > 2.4 { CAUTION } else { TEXT }); }
+    if r.calm { row(cv, 1, "期限", "--", "期限なし。何度でも", GREEN); }
+    else if r.left > 0.0 { row(cv, 1, "期限", &clock(r.left), &t!("残り{0}m  要{1}m/s", format!("{:.0}", to), format!("{:.1}", need)), if need > 3.2 { WARN } else if need > 2.4 { CAUTION } else { TEXT }); }
     else { row(cv, 1, "期限", &clock(GRACE - r.late), &t!("離岸まで。残り{0}m", format!("{:.0}", all)), WARN); }
     match r.oil_left() {
         Some((k, s)) => row(cv, 2, ["A系油", "B系油"][k], &clock(s), "空になるまで", if s < 25.0 { WARN } else { CAUTION }),
@@ -32,7 +33,13 @@ pub fn mission(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
     row(cv, 4, "敵の砲", &v, &m, c);
     let l = score::ledger(r, g.contract());
     let (a, b): (i32, i32) = (l.iter().map(|q| q.1.max(0)).sum(), l.iter().map(|q| q.1.min(0)).sum());
-    row(cv, 5, "収支", &yen(a + b), &t!("報酬{0} 支出{1}", a, (-b)), if a + b < 0 { CAUTION } else { GREEN });
+    // 練習では金額の代わりに、どれだけ離れたかを出す
+    if r.calm {
+        let c = g.run.mech.st.c;
+        let (e, n) = (c[0], c[1] - r.m.dist);
+        let far = |v: f64, a: &'static str, b: &'static str| if v.abs() < 0.5 { String::new() } else { t!(if v > 0.0 { a } else { b }, format!("{:.0}", v.abs())) };
+        row(cv, 5, "起点から", &format!("{:.0}m", e.hypot(n)), &format!("{} {}", far(e, "東{0}m", "西{0}m"), far(n, "北{0}m", "南{0}m")), GREEN);
+    } else { row(cv, 5, "収支", &yen(a + b), &t!("報酬{0} 支出{1}", a, (-b)), if a + b < 0 { CAUTION } else { GREEN }); }
     if h > 7 {
         // 見つかりやすさの内訳。どれを切れば閾値を下回るかが分かる
         let (e, (sum, lim)) = (r.exposure(), r.showing());
@@ -82,7 +89,7 @@ pub fn drive(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
     cv.put(x + 2, y + 13, if good { "●" } else { "○" }, if good { GREEN } else { DIM }, None);
     cv.put(x + 4, y + 13, if good { "いま操作すれば滑らか" } else { "足が宙。操作は荒れる" }, if good { GREEN } else { DIM }, None);
     right(cv, x + w - 2, y + 13, &t!("荒さ {0}%", format!("{:.0}", (r.jolt * 50.0).min(100.0))), if r.jolt > 0.8 { CAUTION } else { DIM });
-    cv.put(x + 8, y + 12, &t!("{0}秒/歩  線の後は着地点を変更不可", format!("{:.2}", step_time(m.st.vcmd))), DIM, None);
+    cv.put(x + 8, y + 12, &t!("{0}秒/歩  線の後は着地点が固定", format!("{:.2}", step_time(m.st.vcmd))), DIM, None);
 }
 
 /// 脚の負荷と床反力。文字と数字だけで示す
@@ -103,13 +110,13 @@ pub fn legs(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
         row(y + 2 + i as i32, n, [0, 1].map(|k| if r.down() { ("--".into(), DIM) } else { (format!("{:.0} %", load[i][k] * 100.0), heat(load[i][k], 0.8, 0.97)) }));
     }
     row(y + 6, "脚の力", [0, 1].map(|k| { let f = m.env.knee[k]; (format!("{:.0} %", f * 100.0), if f < 0.5 { WARN } else if f < 0.9 { CAUTION } else { GREEN }) }));
-    // 床反力: 垂直は自重、水平は重心と圧力中心のずれから
+    // 床反力: 垂直は自重、水平は重心と圧力中心のずれから。摩擦を超える分は伝わらず滑る
     let (vert, cop) = (m.weight() * 9.81, sub(m.st.c, m.st.cop));
     let on = |k: usize| !r.down() && (m.st.mode != Mode::Walk || m.st.stance == k);
     let share = if m.st.mode == Mode::Walk { 1.0 } else { 0.5 };
     let kn = |f: f64| [0, 1].map(|k| if on(k) { (format!("{:.0} kN", f * share), CMD) } else { ("0 kN".into(), DIM) });
     row(y + 8, "床反力 垂直", kn(vert));
-    row(y + 9, "床反力 水平", kn(vert * len(cop) / COM_H));
+    row(y + 9, "床反力 水平", kn(vert * (len(cop) / m.env.high).min(m.env.mu)));
 }
 
 /// 部位の状態と、操縦への影響。文字と色だけで示す
@@ -175,14 +182,15 @@ pub fn log(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
 pub fn foresight(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
     let m = &g.run.mech;
     cv.panel(x, y, w, h, "FORESIGHT  先読み 5秒", if g.ahead.p(What::Keep).is_some_and(|p| p > 0.2) { WARN } else { CMD });
-    let few = !m.plant.bus[2] || m.wear.gyro < 3;
+    // 姿勢計やセンサを失うか、512通りも解けていない時
+    let few = !m.plant.bus[2] || m.wear.gyro < 3 || g.ahead.keep().is_some_and(|f| f.n < 512);
     let rows = [("このまま", 0usize), ("今撃つ", 1), ("踏張って撃つ", 2), ("被弾したら", 3)];
     for (i, (n, k)) in rows.iter().enumerate() {
         let yy = y + 1 + i as i32 * 2;
         cv.put(x + 2, yy, n, TEXT, None);
-        let bw = w - 28;
+        let bw = w - 29;
         // 計算できていない・問いが成り立たないものは、0%と区別して出す
-        let Some(f) = &g.ahead.fans[*k] else { cv.bar(x + 16, yy, bw, 0.0, DIM, None); right(cv, x + w - 1, yy, &t!("転倒 {0}%", "--"), DIM); continue; };
+        let Some(f) = &g.ahead.fans[*k] else { cv.bar(x + 16, yy, bw, 0.0, DIM, None); right(cv, x + w - 2, yy, &t!("転倒 {0}%", "--"), DIM); continue; };
         let p = f.p();
         if few {
             // 通り数が少ない時は1つの数字で言い切らず、幅で出す
@@ -190,10 +198,10 @@ pub fn foresight(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
             let (a, b) = ((lo * bw as f64) as i32, ((hi * bw as f64).ceil() as i32).max(1));
             cv.bar(x + 16, yy, bw, 0.0, DIM, None);
             for i in a..b.min(bw) { cv.put(x + 16 + i, yy, "▒", pcol(hi), Some(TRACK)); }
-            right(cv, x + w - 1, yy, &format!("{:.0}〜{:.0}%", lo * 100.0, hi * 100.0), pcol(hi));
+            right(cv, x + w - 2, yy, &format!("{:.0}〜{:.0}%", lo * 100.0, hi * 100.0), pcol(hi));
         } else {
             cv.bar(x + 16, yy, bw, p as f32, pcol(p), None);
-            right(cv, x + w - 1, yy, &t!("転倒 {0}%", (pct(p))), pcol(p));
+            right(cv, x + w - 2, yy, &t!("転倒 {0}%", (pct(p))), pcol(p));
         }
     }
     // 余裕の帯: 5%点と中央値
@@ -300,7 +308,9 @@ pub fn tactical(cv: &mut Canvas, g: &Session, x: i32, y: i32, w: i32, h: i32) {
         let q: Vec<_> = [(b.lo[0], b.lo[1]), (b.hi[0], b.lo[1]), (b.hi[0], b.hi[1]), (b.lo[0], b.hi[1])].iter().map(|k| { let e = p([k.0 as f64, k.1 as f64]); (e.0 as f32, e.1 as f32) }).collect();
         for i in 0..4 { d.line(q[i], q[(i + 1) % 4], c); }
     }
-    let sh = [p([r.map.shore_x as f64, -40.0]), p([r.map.shore_x as f64, 420.0])];
+    // 練習の街では、岸がどこまでも続く
+    let (a, b) = if r.calm { (m.st.c[1] - 300.0, m.st.c[1] + 300.0) } else { (-40.0, 420.0) };
+    let sh = [p([r.map.shore_x as f64, a]), p([r.map.shore_x as f64, b])];
     d.line((sh[0].0 as f32, sh[0].1 as f32), (sh[1].0 as f32, sh[1].1 as f32), CMD);
     let a = g.cloud.sweep as f64;
     d.line((ox as f32, oy as f32), ((ox + 240.0 * sc * a.sin()) as f32, (oy - 240.0 * sc * a.cos()) as f32), BG.mix(GREEN, 0.5));

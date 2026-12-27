@@ -1,6 +1,6 @@
 <!doctype html><meta charset="utf-8"><title>recorder</title>
 <script>
-// 画面の記録(frames.bin)を文字ごとに描き、H.264 の MP4 にする。外部の道具は使わない。
+// 画面の記録(frames.bin)を文字ごとに描き、音(あれば)と合わせて H.264 / AAC の MP4 にする。外部の道具は使わない。
 const FONT = "'Cascadia Mono','BIZ UDGothic','MS Gothic','Yu Gothic UI',monospace";
 const send = (path, body) => fetch(path, { method: 'POST', body });
 
@@ -33,22 +33,94 @@ const u32 = n => [n >>> 24, n >>> 16 & 255, n >>> 8 & 255, n & 255], u16 = n => 
 const cat = a => { let n = 0; for (const x of a) n += x.length; const o = new Uint8Array(n); n = 0; for (const x of a) { o.set(x, n); n += x.length; } return o; };
 const box = (t, ...a) => { const b = cat(a.map(x => x instanceof Uint8Array ? x : new Uint8Array(x))); return cat([new Uint8Array(u32(b.length + 8)), new Uint8Array(str(t)), b]); };
 const table = (rows, f) => { const o = new Uint8Array(rows.length * 4); rows.forEach((r, i) => o.set(u32(f ? f(r) : r), i * 4)); return o; };
-function mp4(samples, avcC, w, h, fps) {
-  const n = samples.length, ts = fps * 512, dur = n * 512, zero = k => new Uint8Array(k);
-  const mat = [...u32(65536), ...zero(12), ...u32(65536), ...zero(12), ...u32(1 << 30)];
-  const ftyp = box('ftyp', str('isom'), u32(512), str('isomiso2avc1mp41'));
+const zero = k => new Uint8Array(k), MAT = [...u32(65536), ...zero(12), ...u32(65536), ...zero(12), ...u32(1 << 30)];
+// 長さの付いた記述子(esds の中身)
+const desc4 = (t, b) => [t, 0x80, 0x80, 0x80, b.length, ...b];
+/// tracks: { samples, entry(標本の説明), tick(1標本の長さ), scale(1秒の目盛り), per(1かたまりの標本数), kind, wh }
+function mp4(tracks) {
+  const ftyp = box('ftyp', str('isom'), u32(512), str('isomiso2avc1mp41')), TS = 1000;
+  const secs = t => t.samples.length * t.tick / t.scale, whole = Math.round(Math.max(...tracks.map(secs)) * TS);
+  // 約1秒ずつ、映像と音を交互に並べる
+  const chunks = [];
+  tracks.forEach((t, k) => { for (let i = 0; i < t.samples.length; i += t.per) chunks.push({ k, at: i * t.tick / t.scale, s: t.samples.slice(i, i + t.per) }); });
+  chunks.sort((a, b) => a.at - b.at || a.k - b.k);
   const make = off => {
-    const avc1 = box('avc1', zero(6), u16(1), zero(16), u16(w), u16(h), u32(72 << 16), u32(72 << 16), zero(4), u16(1), zero(32), u16(24), [255, 255], box('avcC', avcC), box('colr', str('nclx'), u16(1), u16(1), u16(1), [0]));
-    const stbl = box('stbl', box('stsd', u32(0), u32(1), avc1), box('stts', u32(0), u32(1), u32(n), u32(512)),
-      box('stss', u32(0), u32(samples.filter(s => s.key).length), table(samples.map((s, i) => s.key ? i + 1 : 0).filter(x => x))),
-      box('stsc', u32(0), u32(1), u32(1), u32(n), u32(1)), box('stsz', u32(0), u32(0), u32(n), table(samples, s => s.data.length)), box('stco', u32(0), u32(1), u32(off)));
-    const minf = box('minf', box('vmhd', u32(1), zero(8)), box('dinf', box('dref', u32(0), u32(1), box('url ', u32(1)))), stbl);
-    const mdia = box('mdia', box('mdhd', u32(0), u32(0), u32(0), u32(ts), u32(dur), u16(0x55C4), u16(0)), box('hdlr', u32(0), u32(0), str('vide'), zero(12), str('video'), [0]), minf);
-    const trak = box('trak', box('tkhd', u32(3), u32(0), u32(0), u32(1), u32(0), u32(dur), zero(8), u16(0), u16(0), u16(0), u16(0), mat, u32(w * 65536), u32(h * 65536)), mdia);
-    return box('moov', box('mvhd', u32(0), u32(0), u32(0), u32(ts), u32(dur), u32(65536), u16(256), zero(10), mat, zero(24), u32(2)), trak);
+    let p = off; for (const c of chunks) { c.off = p; for (const s of c.s) p += s.data.length; }
+    const traks = tracks.map((t, k) => {
+      const v = t.kind === 'vide', n = t.samples.length, mine = chunks.filter(c => c.k === k), full = v && t.samples.map((s, i) => s.key ? i + 1 : 0).filter(x => x);
+      const stbl = box('stbl', box('stsd', u32(0), u32(1), t.entry), box('stts', u32(0), u32(1), u32(n), u32(t.tick)), v ? box('stss', u32(0), u32(full.length), table(full)) : [],
+        box('stsc', u32(0), u32(mine.length), cat(mine.map((c, i) => new Uint8Array([...u32(i + 1), ...u32(c.s.length), ...u32(1)])))),
+        box('stsz', u32(0), u32(0), u32(n), table(t.samples, s => s.data.length)), box('stco', u32(0), u32(mine.length), table(mine, c => c.off)));
+      const minf = box('minf', v ? box('vmhd', u32(1), zero(8)) : box('smhd', zero(8)), box('dinf', box('dref', u32(0), u32(1), box('url ', u32(1)))), stbl);
+      const mdia = box('mdia', box('mdhd', u32(0), u32(0), u32(0), u32(t.scale), u32(n * t.tick), u16(0x55C4), u16(0)), box('hdlr', u32(0), u32(0), str(t.kind), zero(12), str(v ? 'video' : 'sound'), [0]), minf);
+      return box('trak', box('tkhd', u32(3), u32(0), u32(0), u32(k + 1), u32(0), u32(Math.round(secs(t) * TS)), zero(8), u16(0), u16(0), u16(v ? 0 : 256), u16(0), MAT, u32(t.wh[0] * 65536), u32(t.wh[1] * 65536)), mdia);
+    });
+    return box('moov', box('mvhd', u32(0), u32(0), u32(0), u32(TS), u32(whole), u32(65536), u16(256), zero(10), MAT, zero(24), u32(tracks.length + 1)), ...traks);
   };
-  const off = ftyp.length + make(0).length + 8, data = cat(samples.map(s => s.data));
-  return cat([ftyp, make(off), box('mdat', data)]);
+  const off = ftyp.length + make(0).length + 8;
+  return cat([ftyp, make(off), box('mdat', cat(chunks.flatMap(c => c.s.map(s => s.data))))]);
+}
+const video = (samples, avcC, w, h, fps) => ({ samples, kind: 'vide', wh: [w, h], scale: fps * 512, tick: 512, per: fps,
+  entry: box('avc1', zero(6), u16(1), zero(16), u16(w), u16(h), u32(72 << 16), u32(72 << 16), zero(4), u16(1), zero(32), u16(24), [255, 255], box('avcC', avcC), box('colr', str('nclx'), u16(1), u16(1), u16(1), [0])) });
+/// WAV(16ビット、左右)を AAC にする。この環境で作れなければ、音なしにせず失敗させる
+async function sound(wav) {
+  const v = new DataView(wav), rate = v.getUint32(24, true), pcm = new Int16Array(wav, 44), cfg = { codec: 'mp4a.40.2', sampleRate: rate, numberOfChannels: 2, bitrate: 192000 };
+  if (typeof AudioEncoder === 'undefined' || !(await AudioEncoder.isConfigSupported(cfg)).supported) throw new Error('この環境では AAC の音声を作れない');
+  const samples = []; let asc;
+  const enc = new AudioEncoder({ output: (c, m) => { if (m?.decoderConfig?.description) { const d = m.decoderConfig.description; asc = [...new Uint8Array(d.buffer ?? d, d.byteOffset ?? 0, d.byteLength)]; } const d = new Uint8Array(c.byteLength); c.copyTo(d); samples.push({ data: d }); }, error: e => send('/fail', String(e)) });
+  enc.configure(cfg);
+  for (let i = 0; i < pcm.length; i += rate * 2) { const s = pcm.slice(i, i + rate * 2), a = new AudioData({ format: 's16', sampleRate: rate, numberOfFrames: s.length / 2, numberOfChannels: 2, timestamp: Math.round(i / 2 * 1e6 / rate), data: s }); enc.encode(a); a.close(); }
+  await enc.flush();
+  const es = desc4(3, [...u16(1), 0, ...desc4(4, [0x40, 0x15, 0, 0, 0, ...u32(256000), ...u32(192000), ...desc4(5, asc)]), ...desc4(6, [2])]);
+  return { samples, kind: 'soun', wh: [0, 0], scale: rate, tick: 1024, per: Math.round(rate / 1024), entry: box('mp4a', zero(6), u16(1), zero(8), u16(2), u16(16), zero(4), u32(rate * 65536), box('esds', u32(0), es)) };
+}
+
+// ── GIF ──
+/// 色を 5ビットずつに丸めた列を受け取り、よく使う 255 色へまとめて動く GIF にする。残る1色は「前の絵のまま」に使う
+function gif(frames, w, h, delay) {
+  const hist = new Float64Array(32768); for (const f of frames) for (let i = 0; i < f.length; i += 3) hist[f[i]]++;
+  const ch = (c, k) => c >> (10 - k * 5) & 31, of = c => { const s = [0, 1, 2].map(k => { const v = c.map(x => ch(x, k)); return Math.max(...v) - Math.min(...v); }), k = s.indexOf(Math.max(...s)); return { c, k, s: s[k] * Math.sqrt(c.reduce((a, x) => a + hist[x], 0)) }; };
+  let boxes = [of([...hist.keys()].filter(c => hist[c]))];
+  while (boxes.length < 255) {
+    const b = boxes.reduce((a, x) => x.s > a.s ? x : a); if (b.c.length < 2) break;
+    const c = [...b.c].sort((x, y) => ch(x, b.k) - ch(y, b.k)), half = c.reduce((a, x) => a + hist[x], 0) / 2;
+    let i = 0, n = 0; while (i < c.length - 1 && (n += hist[c[i]]) < half) i++;
+    i = Math.min(Math.max(i, 1), c.length - 1); boxes = boxes.filter(x => x !== b).concat(of(c.slice(0, i)), of(c.slice(i)));
+  }
+  const pal = new Uint8Array(768), lut = new Uint8Array(32768);
+  boxes.forEach((b, i) => { const n = b.c.reduce((a, x) => a + hist[x], 0) || 1; for (let k = 0; k < 3; k++) pal[i * 3 + k] = Math.round(b.c.reduce((a, x) => a + ch(x, k) * hist[x], 0) / n * 255 / 31); for (const x of b.c) lut[x] = i; });
+  // 間引いて数えたので、数に入らなかった色は最も近い色にする
+  for (let c = 0; c < 32768; c++) if (!hist[c]) { let q = 1e9; for (let i = 0; i < boxes.length; i++) { let d = 0; for (let k = 0; k < 3; k++) d += (ch(c, k) * 255 / 31 - pal[i * 3 + k]) ** 2; if (d < q) { q = d; lut[c] = i; } } }
+  const le = n => [n & 255, n >> 8], out = [new Uint8Array([...str('GIF89a'), ...le(w), ...le(h), 0xF7, 0, 0]), pal, new Uint8Array([0x21, 0xFF, 11, ...str('NETSCAPE2.0'), 3, 1, 0, 0, 0])];
+  let old = null;
+  for (const f of frames) {
+    const px = f.map(c => lut[c]);
+    let [x0, y0, x1, y1] = old ? [w, h, -1, -1] : [0, 0, w - 1, h - 1];
+    if (old) for (let i = 0; i < px.length; i++) if (px[i] !== old[i]) { const x = i % w, y = (i / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) x0 = y0 = x1 = y1 = 0;
+    const cut = []; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * w + x; cut.push(old && px[i] === old[i] ? 255 : px[i]); }
+    out.push(new Uint8Array([0x21, 0xF9, 4, 5, ...le(delay), 255, 0, 0x2C, ...le(x0), ...le(y0), ...le(x1 - x0 + 1), ...le(y1 - y0 + 1), 0]), lzw(cut));
+    old = px;
+  }
+  out.push(new Uint8Array([0x3B]));
+  return cat(out);
+}
+function lzw(px) {
+  const b = []; let acc = 0, bits = 0, size = 9, next = 258, dict = new Map(), cur = px[0];
+  const put = c => { acc |= c << bits; bits += size; while (bits >= 8) { b.push(acc & 255); acc >>>= 8; bits -= 8; } };
+  put(256);
+  for (let i = 1; i < px.length; i++) {
+    const k = cur << 8 | px[i], q = dict.get(k);
+    if (q !== undefined) { cur = q; continue; }
+    put(cur); cur = px[i];
+    if (next < 4096) { if (next === 1 << size) size++; dict.set(k, next++); } else { put(256); dict = new Map(); next = 258; size = 9; }
+  }
+  put(cur);
+  // 読む側の辞書は、いまの1語でもう1つ増える
+  if (next < 4096 && next === 1 << size) size++;
+  put(257); if (bits > 0) b.push(acc & 255);
+  const o = [8]; for (let i = 0; i < b.length; i += 255) { const c = b.slice(i, i + 255); o.push(c.length, ...c); } o.push(0);
+  return new Uint8Array(o);
 }
 
 (async () => {
@@ -64,6 +136,10 @@ function mp4(samples, avcC, w, h, fps) {
   const enc = new VideoEncoder({ output: (c, m) => { if (m?.decoderConfig?.description) desc = new Uint8Array(m.decoderConfig.description); const d = new Uint8Array(c.byteLength); c.copyTo(d); samples.push({ data: d, key: c.type === 'key' }); }, error: e => send('/fail', String(e)) });
   enc.configure({ codec: 'avc1.640028', width: 1920, height: 1080, framerate: fps, bitrate: 8e6, avc: { format: 'avc' } });
   const stills = new Set((new URLSearchParams(location.search).get('stills') || '').split(',').filter(Boolean).map(Number));
+  // gif=始め,終わり,何枚おき,幅,表示の倍速
+  const cutq = new URLSearchParams(location.search).get('gif'), clip = cutq && cutq.split(',').map(Number), shots = [];
+  const small = clip && new OffscreenCanvas(clip[3], Math.round(clip[3] * 9 / 16)), sg = small && small.getContext('2d', { willReadFrequently: true });
+  if (sg) { sg.imageSmoothingEnabled = true; sg.imageSmoothingQuality = 'high'; }
   let p = 10, f = 0;
   while (p < buf.byteLength) {
     const n = v.getUint32(p, true); p += 4;
@@ -74,6 +150,12 @@ function mp4(samples, avcC, w, h, fps) {
       g.fillStyle = g.back; g.fillRect(x, y, cw * span, chh);
       if (code !== 32) { g.save(); g.beginPath(); g.rect(x, y, cw * span, chh); g.clip(); g.fillStyle = `rgb(${v.getUint8(p + 8)},${v.getUint8(p + 9)},${v.getUint8(p + 10)})`; glyph(g, code, x, y, cw, chh, span); g.restore(); }
     }
+    if (clip) {
+      if (f >= clip[0] && (f - clip[0]) % clip[2] === 0) { sg.drawImage(cv, 0, 0, small.width, small.height); const d = sg.getImageData(0, 0, small.width, small.height).data, o = new Uint16Array(d.length / 4); for (let i = 0; i < o.length; i++) o[i] = d[i * 4] >> 3 << 10 | d[i * 4 + 1] >> 3 << 5 | d[i * 4 + 2] >> 3; shots.push(o); }
+      f++; if (f > clip[1]) break;
+      if (f % 300 === 0) send('/progress', String(f));
+      continue;
+    }
     const fr = new VideoFrame(cv, { timestamp: Math.round(f * 1e6 / fps), duration: Math.round(1e6 / fps) });
     enc.encode(fr, { keyFrame: f % (fps * 2) === 0 }); fr.close();
     if (stills.has(f)) await send(`/still?n=${f}`, await cv.convertToBlob({ type: 'image/png' }));
@@ -81,7 +163,10 @@ function mp4(samples, avcC, w, h, fps) {
     while (enc.encodeQueueSize > 8) await new Promise(r => setTimeout(r, 2));
     if (f % 60 === 0) send('/progress', String(f));
   }
+  if (clip) { await send('/video', new Blob([gif(shots, small.width, small.height, Math.round(clip[2] * 100 / fps / (clip[4] || 1)))])); return; }
   await enc.flush();
-  await send('/video', new Blob([mp4(samples, desc, 1920, 1080, fps)]));
+  const wav = await fetch('/frames.wav'), tracks = [video(samples, desc, 1920, 1080, fps)];
+  if (wav.ok) tracks.push(await sound(await wav.arrayBuffer()));
+  await send('/video', new Blob([mp4(tracks)]));
 })().catch(e => send('/fail', String(e.stack || e)));
 </script>

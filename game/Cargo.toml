@@ -10,6 +10,7 @@ description = "STEEL IGNITION - 文字画面で動く一人称ロボット操縦
 si-sim = { path = "../crates/si-sim" }
 si-render = { path = "../crates/si-render" }
 si-game = { path = "../crates/si-game" }
+si-audio = { path = "../crates/si-audio" }
 crossterm = "0.29"
 
 [dev-dependencies]

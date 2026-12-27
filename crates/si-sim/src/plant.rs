@@ -12,6 +12,8 @@ pub struct Plant {
     pub boost: bool,
     /// 燃料 [t]。燃費はゲーム用に縮めてある(実機の約70倍で減る)
     pub fuel: f64,
+    /// 脚のポンプの回し方。消費電力と発熱に掛かる
+    pub pump: f64,
 }
 pub const SUPPLY_MAX: f64 = 1200.0;
 pub const BATTERY_MAX: f64 = 60.0;
@@ -22,10 +24,18 @@ impl Default for Plant {
     fn default() -> Self {
         Plant { demand: 200.0, supply: 420.0, battery: 41.0, legs_kw: 0.0, sensor_kw: 35.0, cool_kw: 60.0, turret_kw: 20.0, oil: 78.0, knee: [74.0, 76.0],
             engine: 560.0, barrel: 48.0, press: [34.1, 33.8], reservoir: [96.0, 94.0], leak: [0.0; 2], isolated: [false; 2], radiator: true, bus: [true; 4],
-            lights: true, active: true, gun: true, boost: false, fuel: FUEL_MAX }
+            lights: true, active: true, gun: true, boost: false, fuel: FUEL_MAX, pump: 1.0 }
     }
 }
+/// 作動油がこれより冷たいと、粘って脚が鈍い [℃]
+pub const OIL_WARM: f64 = 45.0;
 impl Plant {
+    /// 暖機していない状態にする
+    pub fn chill(&mut self) { (self.oil, self.knee, self.engine) = (12.0, [12.0; 2], 300.0); }
+    /// 冷えた油で落ちた後の力の割合。歩けば油は暖まる
+    pub fn thin(&self) -> f64 { (1.0 - (OIL_WARM - self.oil) * 0.009).clamp(0.70, 1.0) }
+    /// 冷えて粘った油で、弁の応答が何倍遅れるか
+    pub fn thick(&self) -> f64 { (1.0 + (OIL_WARM - self.oil) * 0.015).clamp(1.0, 1.6) }
     /// 脚が出せる力の割合。油圧が下がるか、膝が過熱すると落ちる(左脚=A系, 右脚=B系)
     pub fn strength(&self, k: usize) -> f64 {
         // 隔離した側の脚は、もう一方の系から細い管で補給する
@@ -33,7 +43,7 @@ impl Plant {
         let h = (1.0 - (self.knee[k] - 120.0) * 0.008).clamp(0.70, 1.0);
         // 燃料も蓄電も尽きるとポンプが回らない
         let b = if self.battery <= 0.0 { 0.55 } else if self.boost { 1.0 + self.freed() / 900.0 } else { 1.0 };
-        p * h * b
+        p * h * b * self.thin()
     }
     /// いまの油量と漏れで、その系が出せる油圧の上限 [MPa]
     pub fn ceiling(&self, k: usize) -> f64 { (34.4 * (self.reservoir[k] / 45.0).min(1.0) - self.leak[k] * 3.4).max(0.0) }
@@ -49,7 +59,7 @@ impl Plant {
     /// speed: 実速度, work: 脚の追加の仕事(回復動作など), knee: 健全度
     pub fn step(&mut self, dt: f64, speed: f64, work: f64, knee: [f64; 2], load: f64) {
         // 移動コスト 0.4 × 重量 × 速度
-        self.legs_kw = 55.0 + 0.4 * 24.0 * 9.81 * speed.abs() * load + work + if self.boost { self.freed() } else { 0.0 };
+        self.legs_kw = (55.0 + 0.4 * 24.0 * 9.81 * speed.abs() * load) * self.pump + work + if self.boost { self.freed() } else { 0.0 };
         self.sensor_kw = (if !self.bus[2] { 4.0 } else if self.active { 35.0 } else { 12.0 }) + if self.lights { 60.0 } else { 0.0 };
         self.cool_kw = if self.bus[3] { if self.radiator { 90.0 } else { 45.0 } } else { 0.0 };
         self.turret_kw = if self.bus[1] && self.gun { 25.0 } else { 0.0 };

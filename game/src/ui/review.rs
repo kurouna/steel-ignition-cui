@@ -75,12 +75,16 @@ pub fn draw(cv: &mut Canvas, a: &App, g: &Session, peek: bool) {
         if let Some(l) = r.outcome.filter(|_| !peek).and_then(|o| if let si_game::Outcome::Lost(l) = o { Some(l) } else { None }) { for s in fold(&t!("未帰還: {0}", l.why()), cw as usize - 6) { cv.put(cx + 3, y, &s, WARN, None); y += 1; } }
         if r.fall_t.is_some() {
             if let Some(s) = v.iter().find(|s| s.p_fall > 0.5 && s.t < end) { cv.put(cx + 3, y + 1, &t!("先読みは転倒の {0} 秒前に警告していた", format!("{:.1}", end - s.t)), CMD, None); }
+            if let Some(m) = si_game::coach::next_time(r) { for (i, s) in fold(&i18n::say(&m), cw as usize - 6).iter().enumerate() { cv.put(cx + 3, y + 5 + i as i32, s, CMD, None); } }
             // 倒れた時に支えきれなかった脚を、弱い方として示す
             let e = g.rec.snaps.back().map_or(m.env, |s| s.env);
             let k = (e.leg(1) < e.leg(0)) as usize;
             cv.put(cx + 3, y + 2, &t!("{0}脚の力は {1}%。足の振り出しが追いつかず、", ["左", "右"][k], format!("{:.0}", e.leg(k) * 100.0)), TEXT, None);
             cv.put(cx + 3, y + 3, "着地点が捕捉点に届かなくなって倒れた。", TEXT, None);
-        } else if r.falls == 0 { cv.put(cx + 3, y, "記録された転倒はありません。", DIM, None); }
+        } else {
+            if r.falls == 0 { cv.put(cx + 3, y, "記録された転倒はありません。", DIM, None); y += 1; }
+            if let Some(m) = si_game::coach::next_time(r) { for (i, s) in fold(&i18n::say(&m), cw as usize - 6).iter().enumerate() { cv.put(cx + 3, y + 1 + i as i32, s, CMD, None); } }
+        }
     }
     let y2 = 2 + h1;
     let (cw, gw2) = (full, sx);
@@ -91,7 +95,7 @@ pub fn draw(cv: &mut Canvas, a: &App, g: &Session, peek: bool) {
             let (s, c) = risk(*p);
             let yy = y2 + 2 + i as i32 * gap;
             cv.put(cx + 3, yy, n, if i == 0 { TEXT } else { CMD }, None);
-            cv.bar(cx + 23, yy, gw2 - 35, p.unwrap_or(0.0) as f32, c, None);
+            cv.bar(cx + 24, yy, gw2 - 36, p.unwrap_or(0.0) as f32, c, None);
             right(cv, cx + gw2 - 2, yy, &t!("転倒 {0}%", s), c);
         }
         if !g.ahead.redo.is_empty() { cv.put(cx + 3, y2 + h2 - 2, "同じ物理で各4000通りを計算", DIM, None); }
@@ -111,7 +115,7 @@ pub fn draw(cv: &mut Canvas, a: &App, g: &Session, peek: bool) {
     // 帰れなかった1本に報酬は無い。覗いているだけの時は、帰った場合の見込みを出す
     let rows: Vec<_> = points::ledger(r, g.contract()).into_iter().collect();
     let total: i32 = rows.iter().map(|q| q.1).sum();
-    cv.panel(lx, ly, lw, lh, "LEDGER  収支", if total < 0 { CAUTION } else { GREEN });
+    cv.panel(lx, ly, lw, lh, if r.over() { "LEDGER  収支" } else { "LEDGER  帰還した場合の見込み" }, if total < 0 { CAUTION } else { GREEN });
     for (i, (n, v)) in rows.iter().enumerate().take((lh as usize).saturating_sub(4)) {
         cv.put(lx + 2, ly + 1 + i as i32, &i18n::say(n), TEXT, None);
         right(cv, lx + lw - 2, ly + 1 + i as i32, &yen(*v), if *v < 0 { CAUTION } else { GREEN });
@@ -126,7 +130,9 @@ pub fn draw(cv: &mut Canvas, a: &App, g: &Session, peek: bool) {
 fn review_keys(cv: &mut Canvas, g: &Session, peek: bool, h: i32) {
     use crate::session::Kind;
     cv.put(1, h - 1, if peek { "時間は止まっている。Esc か Enter で操縦へ戻る" } else { match g.kind {
-        Kind::Solo | Kind::Training => "Enter タイトルへ   R もう一度   Y 結果カードをコピー   P 収支/スコア",
+        Kind::Solo if g.run.over() => "Enter タイトルへ   R もう一度   Y 結果カードをコピー   C リプレイの符号をコピー   P 収支/スコア",
+        Kind::Replay => "Enter タイトルへ   R もう一度再生   T 同じ条件で挑戦   C 符号をコピー   P 収支/スコア",
+        Kind::Solo | Kind::Training | Kind::Ride => "Enter タイトルへ   R もう一度   Y 結果カードをコピー   P 収支/スコア",
         Kind::Contract => "Enter 修理と次の任務へ   Y 結果カードをコピー   P 収支/スコア",
         Kind::Example => "Enter タイトルへ   Y 結果カードをコピー   P 収支/スコア",
     } }, DIM, None);
@@ -135,13 +141,19 @@ fn review_keys(cv: &mut Canvas, g: &Session, peek: bool, h: i32) {
 fn score(cv: &mut Canvas, a: &App, g: &Session, x: i32, y: i32, w: i32, h: i32) {
     let r = &g.run;
     cv.panel(x, y, w, h, "SCORE  評価", if r.won() { GREEN } else { CAUTION });
+    // 帰った時は1項目ずつ積み上げ、最後に評価を出す
+    let step = if r.won() && matches!(a.scene, Scene::Review { peek: false }) { (a.t / TALLY) as usize } else { 99 };
     let p = points::points(r, g.contract());
     let rank = points::rank(p, &points::RANKS);
     let k = cv.put(x + 3, y + 2, "評価", DIM, None);
-    cv.put(k + 1, y + 2, &t!(" {0} ", rank), BG, Some(match rank { 'S' | 'A' => GREEN, 'B' | 'C' => CAUTION, _ => WARN }));
-    right(cv, x + w - 2, y + 2, &t!("{0}点", num(p)), TEXT);
-    for (i, (n, v)) in points::PARTS.iter().zip(points::parts(r, g.contract())).enumerate() {
+    // 任務の途中では、評価はまだ決まらない
+    if !r.over() { cv.put(k + 1, y + 2, "--", DIM, None); } else if step >= 6 { cv.put(k + 1, y + 2, &t!(" {0} ", rank), BG, Some(match rank { 'S' | 'A' => GREEN, 'B' | 'C' => CAUTION, _ => WARN })); }
+    let so_far = if step >= 5 { p } else { points::parts(r, g.contract()).iter().take(step).sum::<i32>().max(0) };
+    right(cv, x + w - 2, y + 2, &if r.over() { t!("{0}点", num(so_far)) } else { tr("任務の途中").to_string() }, if r.over() { TEXT } else { DIM });
+    for (i, (n, v)) in points::PARTS.iter().zip(points::parts(r, g.contract())).enumerate().take(step) {
         cv.put(x + 3, y + 4 + i as i32, n, TEXT, None);
+        // 転倒の減点だけは、途中でも決まっている
+        if !r.over() && i < 3 { right(cv, x + w - 2, y + 4 + i as i32, "--", DIM); continue; }
         right(cv, x + w - 2, y + 4 + i as i32, &yen(v), if v < 0 { CAUTION } else if v > 0 { GREEN } else { DIM });
     }
     // 時間。区間ごとの通過と、これまでの記録との差
@@ -163,7 +175,19 @@ fn score(cv: &mut Canvas, a: &App, g: &Session, x: i32, y: i32, w: i32, h: i32) 
         if g.fresh.score { cv.put(x + 3, y + 14, "自己最高を更新", CMD, None); }
         else if let Some(t) = a.profile.score(&r.m.id) { cv.put(x + 3, y + 14, &t!("自己最高 {0}点", num(t.points)), DIM, None); }
     }
-    if h > 17 { cv.put(x + 3, y + 16, " [Y] 結果カードをコピー ", BG, Some(CMD)); }
+    if let Some(ok) = g.verdict().filter(|_| h > 15) { cv.put(x + 3, y + 14, if ok { "符号の結果と一致" } else { "符号の結果と違う" }, if ok { GREEN } else { WARN }, None); }
+    if h > 17 && r.won() { cv.put(x + 3, y + 16, " [Y] 結果カードをコピー ", BG, Some(CMD)); }
+    // 次に押す物。帰れなかった時は、もう一度を先に勧める
+    if !r.won() && matches!(g.kind, crate::session::Kind::Solo) && matches!(a.scene, Scene::Review { peek: false }) { cv.put(x + 3, y + h.min(17) - 2, " [R] もう一度 ", BG, Some(CMD)); }
+    if step >= 9 && r.won() {
+        // 入る行数だけ名前を出し、残りは数で示す。狭い画面でも1つは出す
+        let (yy, room) = if h > 20 { (y + 17, 3) } else { (y + 13, 1) };
+        for (i, f) in g.feats.iter().filter_map(|f| si_game::feats::find(f)).take(room).enumerate() {
+            let rest = if i + 1 == room { g.feats.len().saturating_sub(room) } else { 0 };
+            let s = t!("◆ 称号「{0}」", f.name) + &if rest > 0 { format!(" +{rest}") } else { String::new() };
+            cv.put(x + 3, yy + i as i32, &clip(&s, w as usize - 5), CAUTION, None);
+        }
+    }
 }
 
 /// 一歩ごとの、必要だった踏み出しと脚が届く限界

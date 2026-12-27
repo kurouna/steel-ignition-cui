@@ -64,11 +64,14 @@ def esc(c=''):
     for x in c: press(x); time.sleep(.2)
 def goto(name):
     """タイトルのカーソルを name の行へ"""
-    for _ in range(14):
+    for _ in range(16):
         if any('▶' + name.replace(' ', '') in norm(l) for l in screen()): return
         arrow(DOWN)
     ok(f'項目がある: {name}', False)
 def enter(): press('\r', 13)
+def go(name, *want):
+    """出発前の説明を読み、出発する"""
+    until(name + 'の説明', 12, 'BRIEFING', 'やること', '最初の一手', '出発'); enter(); until(name, 6, *want)
 def until(name, sec, *want):
     e = time.time() + sec
     while time.time() < e and any(w.replace(' ', '') not in norm(screen()) for w in want): time.sleep(.2)
@@ -89,14 +92,19 @@ try:
     esc(); check('停止のメニュー', 'PAUSE', '再開', 'やり直す', 'タイトルへ', '終了')
     t = norm(screen()); time.sleep(1); ok('停止中は画面が動かない', t == norm(screen()))
     press('m'); until('タイトルへ戻る', 3, 'MENU')
+    # 音と設定
+    press('m'); time.sleep(.3); check('音を切る', '音 OFF'); ok('音の設定を保存', 'mute=1' in open(SV, encoding='utf-8').read())
+    goto('設定'); enter(); until('設定', 3, 'SETUP', '効果音'); esc(); press('m'); time.sleep(.3); check('音を戻す', '音 ON')
+    # 敵も期限も無い練習
+    goto('フリーライド'); enter(); until('フリーライド', 6, 'FWD SENSOR', '期限なし'); esc('m'); until('練習からタイトルへ', 3, 'MENU')
     # 整備 → 起動 → 出撃
     goto('全行程'); enter(); until('整備', 4, 'LOADOUT', '全備重量', 'BRIEFING', 'ROUTE')
     until('整備の転倒率が埋まる', 6, '通りの未来'); a = norm(screen()); arrow(RIGHT); time.sleep(1.5); ok('装備で値が変わる', a != norm(screen()))
-    enter(); until('起動', 3, 'SELF TEST', '系統の状態'); press('a'); time.sleep(.3); enter(); until('往路', 5, 'FWD SENSOR', '全行程')
+    enter(); until('起動', 3, 'SELF TEST', '系統の状態'); check('短縮起動', '[Q] 短縮起動'); press('a'); time.sleep(.3); enter(); go('往路', 'FWD SENSOR', '全行程')
     esc('m'); until('任務からタイトルへ', 3, 'MENU')
     # 帰路の操作
-    goto('帰路 灰浜第三埠頭'); enter(); until('帰路', 6, 'LEG LOAD', 'SYSTEM STATUS', '露見', 'BALANCE', 'TACTICAL')
-    until('先読みが届く', 6, '通り x4')
+    goto('帰路 灰浜第三埠頭'); enter(); go('帰路', 'LEG LOAD', 'SYSTEM STATUS', '露見', 'BALANCE', 'TACTICAL')
+    until('先読みが届く', 6, '通り x4'); check('次の一手', '次の一手', '艀')
     press('i'); time.sleep(.3); check('隔離', 'B系 隔離中')
     press('l'); time.sleep(.3); check('消灯', '灯火 消'); press('o'); time.sleep(.3); check('電力配分', '脚へ')
     press('j'); time.sleep(.4); check('投棄の一覧', '主砲', '今のまま', 'x0.25'); press('1'); time.sleep(.4); check('主砲を投棄', '投棄済')
@@ -108,6 +116,7 @@ try:
     focus(False); check('窓から離れると止まる', 'PAUSE'); focus(True); esc()
     press('\0', F9); time.sleep(3); log.append('計測値 ' + screen()[0].strip()[-75:]); check('端末の計測値', 'fps', 'DRAW'); press('\0', F9)
     esc('r'); time.sleep(.5); check('やり直し', 'TIME 0:0', 'MSN01')
+    if 'BRIEFING' in norm(screen()): enter()
     # 倒れて、原因を見て、起きる
     for _ in range(3): press('w')
     for _ in range(80):
@@ -130,8 +139,12 @@ try:
     ok('例は記録に残らない', 'score=' not in open(SV, encoding='utf-8').read())
     # 契約とランダム任務
     goto('契約'); enter(); until('契約', 5, 'CONTRACT', '次はここ', 'NEXT'); esc('m'); until('契約の続きが残る', 3, '続きから')
+    # 長い貼り付けも取りこぼさない。壊れた符号は、理由を出して待つ
+    goto('リプレイを見る'); enter(); until('符号の欄', 3, 'REPLAY', '貼り付ける')
+    for c in 'SI1.' + 'A' * 1196: press(c)
+    until('長い貼り付け', 5, '1200字'); enter(); until('壊れた符号', 3, '途中で切れているか'); esc()
     goto('ランダム任務'); a = norm(screen()); arrow(RIGHT); ok('番号を変える', a != norm(screen()))
-    t0 = time.time(); enter(); until('ランダム任務', 12, 'FWD SENSOR', '#'); log.append(f'ランダム任務の生成と開始 {time.time() - t0:.1f}秒')
+    t0 = time.time(); enter(); go('ランダム任務', 'FWD SENSOR', '#'); log.append(f'ランダム任務の生成と開始 {time.time() - t0:.1f}秒')
     # 大きさを変える
     k.SetConsoleWindowInfo(h(), True, C.byref(RECT(0, 0, 99, 29))); time.sleep(.3)
     k.SetConsoleWindowInfo(h(), True, C.byref(RECT(0, 0, 279, 71))); time.sleep(.6); check('大きさを戻すと描き直す', 'FWD SENSOR')

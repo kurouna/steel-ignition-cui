@@ -28,6 +28,7 @@ impl FileStore {
 }
 impl Store for FileStore {
     fn load(&mut self) -> Profile {
+        self.trouble = None;
         let Some(p) = self.path.clone() else { return Profile::default() };
         match Self::look(&p) {
             Found::Good(v) => v,

@@ -1,6 +1,6 @@
 //! 操縦席の配置。どの計器をどこへ置くかを決め、描くのは各計器に任せる。
 use super::{gauges::{self, *}, view::view, *};
-use crate::command;
+use crate::{command, session::Kind};
 use si_game::{forecast::What, tables::*, training, Lv, Run};
 
 /// 倒れた側と、上になった側
@@ -8,7 +8,7 @@ pub fn sides(r: &Run) -> (&'static str, &'static str) { if r.fall_side > 0.0 { (
 
 pub fn draw(cv: &mut Canvas, a: &App, c: &Cockpit, g: &Session) {
     let (w, h) = (cv.w as i32, cv.h as i32);
-    header(cv, a, if g.run.down() { "RECOVERY" } else { "COMBAT" });
+    header(cv, a, if g.kind == Kind::Replay { "REPLAY" } else if g.run.down() { "RECOVERY" } else { "COMBAT" });
     let small = compact(cv);
     let (lw, rw, bh) = if small { (44, 44, 18) } else { (44, 50, 20) };
     let cw = w - lw - rw;
@@ -36,15 +36,30 @@ pub fn draw(cv: &mut Canvas, a: &App, c: &Cockpit, g: &Session) {
     // 無線・命令行・キー
     if let Some(l) = g.rec.log.iter().rev().find(|l| l.lv == Lv::Radio) { cv.put(1, h - 3, &t!("{0}> {1}", l.sys, (i18n::say(&l.msg))), TEXT, None); }
     cv.put(1, h - 2, &t!("CMD> {0}", (if c.reply.is_empty() { "[:] で命令入力。例: iso b / rad open / stance brace" } else { &c.reply })), if c.reply.is_empty() { FRAME } else { CMD }, None);
-    if g.run.down() {
+    if g.kind == Kind::Replay {
+        cv.fill(0, h - 2, w - if small { 20 } else { 0 }, 1, BG);
+        cv.put(1, h - 2, &t!("再生中  x{0}   名乗っている結果 {1}点  TIME {2}", g.speed, num(g.script.as_ref().map_or(0, |p| p.points)), lap(g.script.as_ref().map_or(0.0, |p| p.clock))), CMD, None);
+        cv.put(1, h - 1, "←→ 再生の速さ   P 計器   G 点の描き方   H 操作一覧   M 音   Esc 停止", DIM, None);
+    } else if g.run.down() {
         let (_, up) = sides(&g.run);
         cv.put(1, h - 1, &t!("F 武器格納   J {0}腕を接地(3回)   K {1}脚を引き寄せる   Space 起立   I 隔離   : 命令   F5 転倒の原因   Esc 停止", up, up), DIM, None);
     } else {
-        cv.put(1, h - 1, "W/S 速度段  A/D 方位  X 停止  B 踏ん張り  T 敵へ向く  Space 発射  1-3 武装  F 強測距  J 投棄  L 灯火  I 隔離  R 放熱器  O 脚へ電力  V センサ  P 計器  H 操作一覧", DIM, None);
+        keyline(cv, h - 1, small);
     }
+    if small { right(cv, w - 1, h - 2, &t!("[P] 計器 {0}/3", (a.opts.page + 1)), CMD); }
     let (cx, cy) = (lw + cw / 2, 1 + vh / 2 + 5);
     if let Some(s) = &c.cmdline { cmdline(cv, s, a.opts.slow, cx, cy); }
     if c.drops { drops(cv, g, cx, cy); }
+    if g.run.over() { brief::finish(cv, g); }
+}
+/// 最下段のキー。よく使う物だけを明るくし、入りきらない物は操作一覧に任せる
+fn keyline(cv: &mut Canvas, y: i32, small: bool) {
+    const MAIN: [&str; 7] = ["W/S 速度段", "A/D 方位", "X 停止", "B 踏ん張り", "Space 発射", "1-3 武装", "J 投棄"];
+    const MORE: [&str; 7] = ["T 敵へ向く", "F 強測距", "L 灯火", "I 隔離", "R 放熱器", "O 脚へ電力", "V センサ"];
+    let end = cv.w as i32 - sw(tr("H 操作一覧")) as i32 - 2;
+    right(cv, cv.w as i32 - 1, y, "H 操作一覧", CMD);
+    let mut x = 1;
+    for (s, c) in MAIN.iter().map(|s| (s, TEXT)).chain(MORE.iter().filter(|_| !small).map(|s| (s, DIM))) { if x + sw(tr(s)) as i32 + 2 > end { break; } x = cv.put(x, y, s, c, None) + 3; }
 }
 /// 照準から視線を外さずに打てるよう、照準のすぐ下に重ねる
 fn cmdline(cv: &mut Canvas, s: &str, slow: bool, cx: i32, y: i32) {
@@ -95,7 +110,7 @@ pub const LESSONS: [Step; training::STEPS] = [
     ("構えて撃つ", "敵へ向き、踏ん張り、構えが完成したら撃つ", "[T] → [B] → [Space]", "砲の反動は機体を倒す。「今撃つ」と「踏張って撃つ」を見比べる", &["FORESIGHT", "FWD SENSOR", "DRIVE"]),
     ("隠れる", "灯火を消し、「露見」が下がるのを見る", "[L]", "熱・灯火・測距・動きで見つかる。何かを切れば、何かを失う", &["MISSION", "POWER", "THERMAL"]),
     ("起き上がる", "上になった側の腕と脚で起こす", "[F] → [J] を3回 → [K] → [Space]", "転倒は終わりではない。ただし修理費と時間を失う", &["RECOVERY", "SYSTEM"]),
-    ("訓練終了", "先読みを見て、急ぐか、止まるか、撃つかを決める", "[Enter] タイトルへ", "撃破は目的ではない。壊れても、自分の脚で帰れば成功", &["FORESIGHT", "MISSION", "FWD SENSOR"])];
+    ("訓練終了", "先読みを見て、急ぐか、止まるか、撃つかを決める", "[Enter] はじめての帰路へ", "撃破は目的ではない。壊れても、自分の脚で帰れば成功", &["FORESIGHT", "MISSION", "FWD SENSOR"])];
 /// 関係する計器だけを明るく残し、やることを1つだけ示す
 pub fn lesson(cv: &mut Canvas, a: &App, n: usize) {
     let (t, todo, key, why, focus) = LESSONS[n];
