@@ -5,7 +5,6 @@ use std::sync::mpsc::Sender;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-#[cfg_attr(not(any(windows, test)), allow(dead_code))]
 enum Say { Play(Cue), Bed(Bed), Hush }
 
 /// 音を出す装置。別の流れで鳴らすので、呼ぶ側は待たない
@@ -15,13 +14,12 @@ impl Speaker {
     #[cfg(windows)]
     pub fn open() -> Option<Speaker> { Speaker::with(wave_out::Out::open) }
     #[cfg(not(windows))]
-    pub fn open() -> Option<Speaker> { None }
+    pub fn open() -> Option<Speaker> { Speaker::with(|| pipe::Out::open(pipe::PLAYERS)) }
     pub fn play(&self, c: Cue) { self.say(Say::Play(c)); }
     pub fn bed(&self, b: Bed) { self.say(Say::Bed(b)); }
     pub fn hush(&self) { self.say(Say::Hush); }
     fn say(&self, s: Say) { if let Some(t) = &self.tx { let _ = t.send(s); } }
 
-    #[cfg(any(windows, test))]
     fn with<L: Line>(mut open: impl FnMut() -> Option<L> + Send + 'static) -> Option<Speaker> {
         let (tx, rx) = std::sync::mpsc::channel();
         let (ok, opened) = std::sync::mpsc::channel();
@@ -49,17 +47,14 @@ impl Drop for Speaker {
 }
 
 /// 装置の口。試験では偽物に差し替える
-#[cfg(any(windows, test))]
 trait Line {
     /// 空きが出るまで少し待って埋める。装置が外れていたら false
     fn feed(&mut self, fill: &mut dyn FnMut(&mut [i16])) -> bool;
     /// 渡した分を鳴らし終えるまで待つ(上限あり)
     fn drain(&mut self);
 }
-#[cfg(any(windows, test))]
 const RETRY: Duration = Duration::from_secs(2);
 
-#[cfg(any(windows, test))]
 fn run<L: Line>(first: L, mut open: impl FnMut() -> Option<L>, rx: std::sync::mpsc::Receiver<Say>) {
     use std::sync::mpsc::{RecvTimeoutError, TryRecvError};
     let (mut mix, mut line, mut bed, mut tried) = (crate::Mixer::new(), Some(first), Bed::default(), Instant::now());
@@ -100,6 +95,78 @@ fn run<L: Line>(first: L, mut open: impl FnMut() -> Option<L>, rx: std::sync::mp
             }
         }
         if !l.feed(&mut |o| pour(&mut mix, o)) { line = None; tried = Instant::now(); }
+    }
+}
+
+/// 端末に入っている再生の命令へ、標準入力から音を流す。ライブラリに頼らないので、静的リンクのまま動く。
+/// 命令が無い・音の装置が無い時は、開けなかったことにして黙る
+#[cfg(any(not(windows), test))]
+mod pipe {
+    use super::Line;
+    use crate::RATE;
+    use std::io::Write;
+    use std::process::{Child, ChildStdin, Command, Stdio};
+    use std::time::{Duration, Instant};
+
+    /// 試す順。どれも 48kHz・16ビット・左右の生の音を標準入力から読む。
+    /// pw-cat の --raw は古い版に無く、その版は付けなくても生のまま読むので、最後にもう一度試す
+    #[cfg(not(windows))]
+    pub const PLAYERS: &[&[&str]] = &[
+        &["pacat", "--playback", "--raw", "--format=s16le", "--rate=48000", "--channels=2", "--latency-msec=40", "--client-name=steel-ignition"],
+        &["pw-cat", "--playback", "--raw", "--format=s16", "--rate=48000", "--channels=2", "--latency=40ms", "-"],
+        &["aplay", "-q", "-t", "raw", "-f", "S16_LE", "-c", "2", "-r", "48000", "-B", "60000"],
+        &["pw-cat", "--playback", "--format=s16", "--rate=48000", "--channels=2", "--latency=40ms", "-"],
+    ];
+    /// 1回分の長さ [標本]。10ms
+    const CHUNK: usize = 480;
+    /// 先に渡しておく長さ。パイプは300ms以上も溜め込めるので、埋まるまで書かずに時計で合わせる
+    const LEAD: Duration = Duration::from_millis(80);
+    /// 音の装置が無ければ、命令はすぐに終わる。それを見届ける長さ
+    const PROBE: Duration = Duration::from_millis(500);
+
+    /// from は最初の標本が鳴り始めた時刻、sent はそこから渡した標本の数
+    pub struct Out { child: Child, to: Option<ChildStdin>, from: Instant, sent: u64 }
+    impl Out {
+        pub fn open(players: &[&[&str]]) -> Option<Out> { players.iter().find_map(|p| Out::start(p)) }
+        fn start(p: &[&str]) -> Option<Out> {
+            let mut c = Command::new(p[0]);
+            c.args(&p[1..]).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null());
+            // 端末からの割り込みで、先に止まらないようにする
+            #[cfg(unix)]
+            std::os::unix::process::CommandExt::process_group(&mut c, 0);
+            let mut child = c.spawn().ok()?;
+            let mut o = Out { to: child.stdin.take(), child, from: Instant::now(), sent: 0 };
+            // 無音を渡しながら待つ。受け取らずに終わる命令は使えない
+            while o.from.elapsed() < PROBE { if !o.feed(&mut |b| b.fill(0)) { return None; } }
+            Some(o)
+        }
+        fn head(&self) -> Duration { Duration::from_secs_f64(self.sent as f64 / RATE as f64) }
+        fn gone(&mut self) -> bool { !matches!(self.child.try_wait(), Ok(None)) }
+    }
+    impl Line for Out {
+        fn feed(&mut self, fill: &mut dyn FnMut(&mut [i16])) -> bool {
+            if self.gone() { return false; }
+            let now = self.from.elapsed();
+            // 計算に押されて遅れた分は取り戻さない。まとめて渡すと、その長さだけずっと遅れて鳴る
+            if let Some(late) = now.checked_sub(self.head()) { self.from += late; }
+            if let Some(early) = self.head().checked_sub(self.from.elapsed() + LEAD) { std::thread::sleep(early + Duration::from_millis(1)); }
+            let mut b = [0i16; CHUNK * 2];
+            fill(&mut b);
+            let mut raw = [0u8; CHUNK * 4];
+            for (o, x) in raw.chunks_exact_mut(2).zip(b) { o.copy_from_slice(&x.to_le_bytes()); }
+            self.sent += CHUNK as u64;
+            self.to.as_mut().is_some_and(|t| t.write_all(&raw).is_ok())
+        }
+        fn drain(&mut self) { if let Some(d) = self.head().checked_sub(self.from.elapsed()) { std::thread::sleep(d); } }
+    }
+    impl Drop for Out {
+        fn drop(&mut self) {
+            // 入力を閉じれば、鳴らし終えて自分から終わる。終わらなければ止める
+            self.to = None;
+            let t = Instant::now();
+            while !self.gone() { if t.elapsed() > Duration::from_millis(300) { let _ = self.child.kill(); break; } std::thread::sleep(Duration::from_millis(5)); }
+            let _ = self.child.wait();
+        }
     }
 }
 
@@ -281,6 +348,29 @@ mod tests {
         let t = Instant::now();
         drop(s);
         assert!(t.elapsed() < Duration::from_millis(500));
+    }
+    /// 入力を最後まで読むだけの命令。音は出ない
+    const SINK: &[&str] = if cfg!(windows) { &["findstr", "/C:no such line"] } else { &["cat"] };
+    #[test]
+    fn a_player_is_fed_in_step_with_the_clock() {
+        // 無い命令と、すぐ終わる命令は飛ばす
+        let quits: &[&str] = if cfg!(windows) { &["where", "/Q", "cmd"] } else { &["true"] };
+        // 他の試験で混んでいると、終わるまでが見届ける長さを超えることがある
+        assert!((0..10).any(|_| pipe::Out::open(&[&["si-no-such-player"], quits]).is_none()));
+        let mut o = pipe::Out::open(&[&["si-no-such-player"], SINK]).unwrap();
+        let (t, mut n) = (Instant::now(), 0);
+        while t.elapsed() < Duration::from_millis(500) { assert!(o.feed(&mut |b| { b.fill(1000); n += 1; })); }
+        // 10ms ずつなので約50回。書けるだけ書くと、鳴るのがどんどん遅れる
+        assert!((5..=70).contains(&n), "{n}");
+        // 止まっていた分を、まとめて渡さない
+        std::thread::sleep(Duration::from_millis(400));
+        let (t, mut n) = (Instant::now(), 0);
+        while t.elapsed() < Duration::from_millis(100) { assert!(o.feed(&mut |_| n += 1)); }
+        assert!(n <= 25, "{n}");
+        o.drain();
+        let t = Instant::now();
+        drop(o);
+        assert!(t.elapsed() < Duration::from_secs(2));
     }
     /// 本物の装置に無音を渡し、実際に消化されることまで見る。開けただけでは、書き込みが断られていても気づけない
     #[cfg(windows)]
