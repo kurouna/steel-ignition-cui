@@ -6,7 +6,7 @@
 
 **[steel-ignition.exe をダウンロード](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition.exe)**(Windows 11) ・ **[Linux 版](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition-linux-x86_64.tar.gz)**(x86_64) ・ [全リリース](https://github.com/kurouna/steel-ignition-cui/releases)
 
-![高架を渡り、主砲を捨て、急ぎすぎて倒れるまで](docs/demo.gif)
+![高架を渡り、主砲を捨て、急ぎすぎて倒れるまで](docs/demo.webp)
 
 見た目は1980年代の管制端末、中身は2026年の物理計算です。描画を文字に任せて空いたCPUで、「5秒後に倒れているか」を毎秒数万通り計算し、転倒する確率を先に見せます。撃つか、止まるか、荷を捨てるか。結果が見えた状態で決めるゲームです。
 
@@ -112,7 +112,7 @@ python tools/e2e.py target/release/steel-ignition.exe
 
 `tools/e2e.py` は本物のコンソールを開き、キーを送って画面を読み取る通し試験です(Windows専用)。端末を開かずに1画面だけ書き出すには `--shot` を使います。使い方は `cargo run --release -- --help` で出ます。
 
-録画は次のコマンドで作れます。2つ目と3つ目には Microsoft Edge が要ります。動画には効果音も入ります。3つ目は、このページの先頭にある GIF です。
+録画は次のコマンドで作れます。2つ目と3つ目には Microsoft Edge が要ります。動画には効果音も入ります。3つ目で作った GIF を960幅のアニメーション WebP に変換したものが、このページの先頭にあるデモです（4.5MB → 2.5MB）。
 
 ```powershell
 cargo run --release -- --demo frames.bin

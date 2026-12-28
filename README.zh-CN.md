@@ -6,7 +6,7 @@
 
 **[下载 steel-ignition.exe](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition.exe)**(Windows 11) · **[Linux 版](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition-linux-x86_64.tar.gz)**(x86_64) · [全部版本](https://github.com/kurouna/steel-ignition-cui/releases)
 
-![走过高架桥，丢掉主炮，最后因速度过快而跌倒](docs/demo.gif)
+![走过高架桥，丢掉主炮，最后因速度过快而跌倒](docs/demo.webp)
 
 外观像20世纪80年代的控制终端，内部是2026年的物理计算。画面用文字绘制，省下的CPU每秒推演数万种未来，提前告诉你5秒内跌倒的概率。开火、停下，还是丢掉货物，你可以看着概率做决定。
 
@@ -112,7 +112,7 @@ python tools/e2e.py target/release/steel-ignition.exe
 
 `tools/e2e.py` 会打开真正的控制台，发送按键并读取画面(仅限 Windows)。不打开终端、只输出一个画面时使用 `--shot`，选项可用 `cargo run --release -- --help` 查看。
 
-用下面的命令可以录制演示。第二条和第三条需要 Microsoft Edge。视频中包含音效。第三条生成本页开头的 GIF。
+用下面的命令可以录制演示。第二条和第三条需要 Microsoft Edge。视频中包含音效。本页开头的演示是把第三条生成的 GIF 转换成 960px 动画 WebP 的版本（4.5MB → 2.5MB）。
 
 ```powershell
 cargo run --release -- --demo frames.bin
