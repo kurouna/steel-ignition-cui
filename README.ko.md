@@ -4,7 +4,7 @@
 
 **창문 없는 조종석, 부서져 가는 24톤 이족 보행 기체. 계기만 보고 걸어서 돌아오세요.** 문자 터미널에서 실행되는 1인칭 로봇 조종 시뮬레이터입니다.
 
-**[steel-ignition.exe 내려받기](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition.exe)**(Windows 11) · **[Linux 버전](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition-linux-x86_64.tar.gz)**(x86_64) · [모든 릴리스](https://github.com/kurouna/steel-ignition-cui/releases)
+**[steel-ignition.exe 내려받기](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition.exe)**(Windows 11) · **[Linux 버전](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition-linux-x86_64.tar.gz)**(x86_64) · [macOS 버전](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition-macos-arm64.tar.gz)(Apple 실리콘) · [모든 릴리스](https://github.com/kurouna/steel-ignition-cui/releases)
 
 ![고가를 건너며 주포를 버리고, 너무 서두르다 넘어지기까지](docs/demo.webp)
 
@@ -112,12 +112,12 @@ python tools/e2e.py target/release/steel-ignition.exe
 
 `tools/e2e.py`는 실제 콘솔을 열어 키를 보내고 화면을 읽는 통합 시험입니다(Windows 전용). 터미널 없이 화면 하나만 출력하려면 `--shot`을 사용하세요. 옵션은 `cargo run --release -- --help`로 볼 수 있습니다.
 
-시연 영상은 아래 명령으로 만듭니다. 두 번째와 세 번째 명령에는 Microsoft Edge가 필요합니다. 영상에는 효과음도 들어갑니다. 이 페이지 맨 위의 시연은 세 번째 명령으로 만든 GIF를 960px 애니메이션 WebP로 변환한 것입니다(4.5MB → 2.5MB).
+시연 영상은 아래 명령으로 만듭니다. 두 번째와 세 번째 명령에는 Microsoft Edge가 필요합니다. 영상에는 효과음도 들어갑니다. 세 번째는 이 페이지 맨 위의 애니메이션 WebP를 만듭니다.
 
 ```powershell
 cargo run --release -- --demo frames.bin
 python tools/record/record.py frames.bin demo.mp4
-python tools/record/record.py frames.bin docs/demo.gif --gif 2330,2975,4,1200,1.2
+python tools/record/record.py frames.bin docs/demo.webp --webp 2335,2975,4,960,1.2
 ```
 
 ## 현재 제한

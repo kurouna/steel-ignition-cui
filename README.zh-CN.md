@@ -4,7 +4,7 @@
 
 **没有窗户的驾驶舱，一台快要散架的24吨双足机。只靠仪表，把它走回家。** 这是一款在文字终端里运行的第一人称机甲驾驶模拟器。
 
-**[下载 steel-ignition.exe](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition.exe)**(Windows 11) · **[Linux 版](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition-linux-x86_64.tar.gz)**(x86_64) · [全部版本](https://github.com/kurouna/steel-ignition-cui/releases)
+**[下载 steel-ignition.exe](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition.exe)**(Windows 11) · **[Linux 版](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition-linux-x86_64.tar.gz)**(x86_64) · [macOS 版](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition-macos-arm64.tar.gz)(Apple 芯片) · [全部版本](https://github.com/kurouna/steel-ignition-cui/releases)
 
 ![走过高架桥，丢掉主炮，最后因速度过快而跌倒](docs/demo.webp)
 
@@ -112,12 +112,12 @@ python tools/e2e.py target/release/steel-ignition.exe
 
 `tools/e2e.py` 会打开真正的控制台，发送按键并读取画面(仅限 Windows)。不打开终端、只输出一个画面时使用 `--shot`，选项可用 `cargo run --release -- --help` 查看。
 
-用下面的命令可以录制演示。第二条和第三条需要 Microsoft Edge。视频中包含音效。本页开头的演示是把第三条生成的 GIF 转换成 960px 动画 WebP 的版本（4.5MB → 2.5MB）。
+用下面的命令可以录制演示。第二条和第三条需要 Microsoft Edge。视频中包含音效。第三条生成本页开头的动画 WebP。
 
 ```powershell
 cargo run --release -- --demo frames.bin
 python tools/record/record.py frames.bin demo.mp4
-python tools/record/record.py frames.bin docs/demo.gif --gif 2330,2975,4,1200,1.2
+python tools/record/record.py frames.bin docs/demo.webp --webp 2335,2975,4,960,1.2
 ```
 
 ## 目前的限制

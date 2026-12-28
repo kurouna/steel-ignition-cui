@@ -4,7 +4,7 @@
 
 **A cockpit with no windows. A 24-ton biped that is coming apart. Walk it home on instruments alone.** STEEL IGNITION is a first-person mech simulator that runs in a text terminal.
 
-**[Download steel-ignition.exe](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition.exe)** (Windows 11) · **[Linux build](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition-linux-x86_64.tar.gz)** (x86_64) · [All releases](https://github.com/kurouna/steel-ignition-cui/releases)
+**[Download steel-ignition.exe](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition.exe)** (Windows 11) · **[Linux build](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition-linux-x86_64.tar.gz)** (x86_64) · [macOS build](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition-macos-arm64.tar.gz) (Apple silicon) · [All releases](https://github.com/kurouna/steel-ignition-cui/releases)
 
 ![Crossing a weak viaduct, dropping the main gun, then falling from too much speed](docs/demo.webp)
 
@@ -112,12 +112,12 @@ python tools/e2e.py target/release/steel-ignition.exe
 
 `tools/e2e.py` opens a real console, sends keys and reads the screen (Windows only). To write out one screen without a terminal, use `--shot`; `cargo run --release -- --help` lists the options.
 
-These commands record a demo. The second and third need Microsoft Edge. The video includes sound effects. The demo at the top of this page is the GIF from the third command, converted to a 960px animated WebP (4.5 MB → 2.5 MB).
+These commands record a demo. The second and third need Microsoft Edge. The video includes sound effects. The third makes the animated WebP at the top of this page.
 
 ```powershell
 cargo run --release -- --demo frames.bin
 python tools/record/record.py frames.bin demo.mp4
-python tools/record/record.py frames.bin docs/demo.gif --gif 2330,2975,4,1200,1.2
+python tools/record/record.py frames.bin docs/demo.webp --webp 2335,2975,4,960,1.2
 ```
 
 ## Limits

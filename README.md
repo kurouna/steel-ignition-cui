@@ -4,7 +4,7 @@
 
 **窓のない操縦席で、計器だけを頼りに、壊れかけた24トンの二足機を歩いて帰らせる。** 文字端末で動く、一人称のロボット操縦シミュレータです。
 
-**[steel-ignition.exe をダウンロード](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition.exe)**(Windows 11) ・ **[Linux 版](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition-linux-x86_64.tar.gz)**(x86_64) ・ [全リリース](https://github.com/kurouna/steel-ignition-cui/releases)
+**[steel-ignition.exe をダウンロード](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition.exe)**(Windows 11) ・ **[Linux 版](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition-linux-x86_64.tar.gz)**(x86_64) ・ [macOS 版](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition-macos-arm64.tar.gz)(Apple シリコン) ・ [全リリース](https://github.com/kurouna/steel-ignition-cui/releases)
 
 ![高架を渡り、主砲を捨て、急ぎすぎて倒れるまで](docs/demo.webp)
 
@@ -112,12 +112,12 @@ python tools/e2e.py target/release/steel-ignition.exe
 
 `tools/e2e.py` は本物のコンソールを開き、キーを送って画面を読み取る通し試験です(Windows専用)。端末を開かずに1画面だけ書き出すには `--shot` を使います。使い方は `cargo run --release -- --help` で出ます。
 
-録画は次のコマンドで作れます。2つ目と3つ目には Microsoft Edge が要ります。動画には効果音も入ります。3つ目で作った GIF を960幅のアニメーション WebP に変換したものが、このページの先頭にあるデモです（4.5MB → 2.5MB）。
+録画は次のコマンドで作れます。2つ目と3つ目には Microsoft Edge が要ります。動画には効果音も入ります。3つ目は、このページの先頭にあるアニメーション WebP です。
 
 ```powershell
 cargo run --release -- --demo frames.bin
 python tools/record/record.py frames.bin demo.mp4
-python tools/record/record.py frames.bin docs/demo.gif --gif 2330,2975,4,1200,1.2
+python tools/record/record.py frames.bin docs/demo.webp --webp 2335,2975,4,960,1.2
 ```
 
 ## いまの制限
