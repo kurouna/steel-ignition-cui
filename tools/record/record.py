@@ -1,7 +1,7 @@
 """画面の記録(frames.bin)と音(同じ名前の .wav、無ければ音なし)を MP4 にする。必要なのは Python 3 と Edge / Chrome だけ。
 
     python tools/record/record.py frames.bin out.mp4 [--stills 0,120]
-    python tools/record/record.py frames.bin out.gif --gif 始め,終わり,何枚おき,幅,倍速
+    python tools/record/record.py frames.bin out.webp --webp 始め,終わり,何枚おき,幅,倍速[,色の刻み]
 
 frames.bin はゲーム本体の --demo で書き出す。ブラウザは専用の一時設定で隠して開き、終わったら閉じる。
 """
@@ -15,7 +15,7 @@ PLACES = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", r"C:\
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("frames"); a.add_argument("out"); a.add_argument("--stills", default=""); a.add_argument("--gif", default=""); a.add_argument("--timeout", type=int, default=500)
+    a.add_argument("frames"); a.add_argument("out"); a.add_argument("--stills", default=""); a.add_argument("--webp", default=""); a.add_argument("--timeout", type=int, default=500)
     a = a.parse_args()
     exe = next((shutil.which(p) or p for p in PLACES if shutil.which(p) or os.path.exists(p)), None)
     if not exe: sys.exit("Edge か Chrome が見つからない")
@@ -44,7 +44,7 @@ def main():
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     prof = tempfile.mkdtemp(prefix="si-record-")
-    br = subprocess.Popen([exe, "--headless", f"--user-data-dir={prof}", "--no-first-run", "--disable-background-timer-throttling", f"http://127.0.0.1:{srv.server_port}/?stills={a.stills}&gif={a.gif}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    br = subprocess.Popen([exe, "--headless", f"--user-data-dir={prof}", "--no-first-run", "--disable-background-timer-throttling", f"http://127.0.0.1:{srv.server_port}/?stills={a.stills}&webp={a.webp}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     ok = done.wait(a.timeout)
     if os.name == "nt": subprocess.run(["taskkill", "/PID", str(br.pid), "/T", "/F"], capture_output=True)
     else: br.kill()
