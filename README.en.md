@@ -6,7 +6,7 @@
 
 **[Download steel-ignition.exe](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition.exe)** (Windows 11) · **[Linux build](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition-linux-x86_64.tar.gz)** (x86_64) · [All releases](https://github.com/kurouna/steel-ignition-cui/releases)
 
-![Crossing a weak viaduct, dropping the main gun, then falling from too much speed](docs/demo.gif)
+![Crossing a weak viaduct, dropping the main gun, then falling from too much speed](docs/demo.webp)
 
 It looks like a control terminal from the 1980s and runs on physics from 2026. Drawing with text leaves the CPU free to simulate tens of thousands of possible futures per second, so the game can tell you how likely you are to fall within the next five seconds. Shoot, stop, or drop the cargo: you decide with the odds in front of you.
 
@@ -112,7 +112,7 @@ python tools/e2e.py target/release/steel-ignition.exe
 
 `tools/e2e.py` opens a real console, sends keys and reads the screen (Windows only). To write out one screen without a terminal, use `--shot`; `cargo run --release -- --help` lists the options.
 
-These commands record a demo. The second and third need Microsoft Edge. The video includes sound effects. The third makes the GIF at the top of this page.
+These commands record a demo. The second and third need Microsoft Edge. The video includes sound effects. The demo at the top of this page is the GIF from the third command, converted to a 960px animated WebP (4.5 MB → 2.5 MB).
 
 ```powershell
 cargo run --release -- --demo frames.bin

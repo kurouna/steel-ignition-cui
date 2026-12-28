@@ -6,7 +6,7 @@
 
 **[steel-ignition.exe 내려받기](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition.exe)**(Windows 11) · **[Linux 버전](https://github.com/kurouna/steel-ignition-cui/releases/latest/download/steel-ignition-linux-x86_64.tar.gz)**(x86_64) · [모든 릴리스](https://github.com/kurouna/steel-ignition-cui/releases)
 
-![고가를 건너며 주포를 버리고, 너무 서두르다 넘어지기까지](docs/demo.gif)
+![고가를 건너며 주포를 버리고, 너무 서두르다 넘어지기까지](docs/demo.webp)
 
 겉모습은 1980년대 관제 단말기, 속은 2026년의 물리 계산입니다. 화면을 문자로 그려 아낀 CPU로 매초 수만 가지 미래를 계산하고, 5초 안에 넘어질 확률을 미리 보여 줍니다. 쏠지, 멈출지, 짐을 버릴지를 확률을 보면서 정하는 게임입니다.
 
@@ -112,7 +112,7 @@ python tools/e2e.py target/release/steel-ignition.exe
 
 `tools/e2e.py`는 실제 콘솔을 열어 키를 보내고 화면을 읽는 통합 시험입니다(Windows 전용). 터미널 없이 화면 하나만 출력하려면 `--shot`을 사용하세요. 옵션은 `cargo run --release -- --help`로 볼 수 있습니다.
 
-시연 영상은 아래 명령으로 만듭니다. 두 번째와 세 번째 명령에는 Microsoft Edge가 필요합니다. 영상에는 효과음도 들어갑니다. 세 번째는 이 페이지 맨 위의 GIF를 만듭니다.
+시연 영상은 아래 명령으로 만듭니다. 두 번째와 세 번째 명령에는 Microsoft Edge가 필요합니다. 영상에는 효과음도 들어갑니다. 이 페이지 맨 위의 시연은 세 번째 명령으로 만든 GIF를 960px 애니메이션 WebP로 변환한 것입니다(4.5MB → 2.5MB).
 
 ```powershell
 cargo run --release -- --demo frames.bin
